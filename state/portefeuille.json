@@ -1,0 +1,100 @@
+{
+ "debut": "2026-12-10",
+ "cash": -14.999999999997726,
+ "positions": {
+  "SPY": 2.5463946659793186,
+  "AAPL": 5.244199818166609,
+  "MSFT": 4.054154091038435,
+  "MC.PA": 4.3099731421119465,
+  "AIR.PA": 8.285690863726126,
+  "CW8.PA": 2.4166498442231403
+ },
+ "statut": "actif",
+ "sommet": 10000.0,
+ "frais_total": 15.0,
+ "prix_depart": {
+  "SPY": 654.5201688229592,
+  "AAPL": 317.8114344333544,
+  "MSFT": 411.10096687019734,
+  "MC.PA": 386.70001220703125,
+  "AIR.PA": 201.14999389648438,
+  "CW8.PA": 689.6599731445312
+ },
+ "historique": [
+  {
+   "date": "2026-12-10",
+   "valeur": 9985.0,
+   "reference": 10000.0,
+   "chute": -0.0015
+  }
+ ],
+ "ordres": [
+  {
+   "date": "2026-12-10",
+   "symbole": "SPY",
+   "ordre": "ACHAT",
+   "quantite": 2.5464,
+   "prix": 654.52,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète S&P 500 (ETF) une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2026-12-10",
+   "symbole": "AAPL",
+   "ordre": "ACHAT",
+   "quantite": 5.2442,
+   "prix": 317.81,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète Apple une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2026-12-10",
+   "symbole": "MSFT",
+   "ordre": "ACHAT",
+   "quantite": 4.0542,
+   "prix": 411.1,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète Microsoft une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2026-12-10",
+   "symbole": "MC.PA",
+   "ordre": "ACHAT",
+   "quantite": 4.31,
+   "prix": 386.7,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète LVMH une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2026-12-10",
+   "symbole": "AIR.PA",
+   "ordre": "ACHAT",
+   "quantite": 8.2857,
+   "prix": 201.15,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète Airbus une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2026-12-10",
+   "symbole": "CW8.PA",
+   "ordre": "ACHAT",
+   "quantite": 2.4166,
+   "prix": 689.66,
+   "montant": 1666.67,
+   "frais": 2.5,
+   "raison": "J'achète ETF Monde une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
+   "agent": "Trader fictif"
+  }
+ ],
+ "strategie": "reference"
+}
