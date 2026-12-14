@@ -41,7 +41,7 @@ def trader(pf, champion, c, maintenant):
     if pf is None:
         pf = {"debut": maintenant, "cash": CAPITAL, "btc": 0.0, "prix_depart": prix, "frais": 0.0,
               "historique": [], "ordres": [], "prix_entree": None}
-    voulu = int(labo.positions(champion["genome"], c).iloc[-1]) if champion else 0
+    voulu = int(labo.positions(champion["genome"], c).iloc[-1]) if champion else 0  # c = BTC
     tenu = pf["btc"] > 0
     evenement = None
     if voulu and not tenu:
@@ -85,8 +85,9 @@ def compte_rendu(etat, bh, pf):
     e, v, x = s["entrainement"], s["validation"], s.get("examen")
     R["resume"].append(f"{etat['generations']} générations, {etat['testees']} stratégies essayées depuis le début.")
     R["resume"].append(f"Champion actuel : « {ch['nom']} ». {labo.expliquer(ch['genome'])}")
-    R["resume"].append(f"Entraînement (janv.-août 2024) : {pct(e['rendement'])} contre {pct(bh['entrainement']['rendement'])} pour « acheter et garder ».")
-    R["resume"].append(f"Validation (sept.-déc. 2024) : {pct(v['rendement'])} contre {pct(bh['validation']['rendement'])}.")
+    R["resume"].append("Les chiffres sont ceux d'un panier 50 % BTC / 50 % ETH, comparé au fait de simplement garder les deux.")
+    R["resume"].append(f"Entraînement (2020-2023) : {pct(e['rendement'])} contre {pct(bh['entrainement']['rendement'])} pour « acheter et garder ».")
+    R["resume"].append(f"Validation (2024) : {pct(v['rendement'])} contre {pct(bh['validation']['rendement'])}.")
     if x:
         R["resume"].append(f"Examen final 2025 (jamais vu) : {pct(x['rendement'])} contre {pct(bh['examen']['rendement'])}, pire chute {pct(x['pire_chute'])}.")
     if pf and len(pf["historique"]) > 1:
@@ -113,13 +114,17 @@ def compte_rendu(etat, bh, pf):
     if v["sharpe"] < e["sharpe"] * 0.5:
         A.append("Le champion est nettement moins bon en validation qu'à l'entraînement : signe de surapprentissage. Piste : des stratégies plus simples, ou un entraînement sur plusieurs années.")
     if x and x["rendement"] < 0:
-        A.append("Le champion perd de l'argent à l'examen 2025 : ce qu'il a appris en 2024 ne s'applique pas tel quel à 2025. Piste : entraîner aussi sur 2022-2023 (marché baissier).")
+        A.append("Le champion perd de l'argent à l'examen 2025 : ce qu'il a appris ne s'applique pas tel quel à 2025. Piste : des règles plus simples, ou ajouter d'autres actifs pour vérifier.")
     if x and not bat(x, bh["examen"]):
         A.append("À l'examen 2025, il ne fait pas mieux que garder simplement du BTC (en tenant compte du risque).")
     if min(e["pire_chute"], v["pire_chute"]) < -0.25:
         A.append(f"Pire chute importante ({pct(min(e['pire_chute'], v['pire_chute']))}). Piste : ajouter ou resserrer un stop de perte.")
-    if e["trades"] > 80:
-        A.append(f"{e['trades']} allers-retours en 8 mois : les frais pèsent lourd. Piste : un filtre de tendance pour trader moins.")
+    if e["trades"] / max(e["annees"], 0.1) > 150:
+        A.append(f"{e['trades'] / max(e['annees'], 0.1):.0f} allers-retours par an : les frais pèsent lourd. Piste : un filtre de tendance pour trader moins.")
+    ea = s["actifs"]
+    if ea["BTC"]["entrainement"] and ea["ETH"]["entrainement"] and min(ea["BTC"]["entrainement"]["sharpe"], ea["ETH"]["entrainement"]["sharpe"]) < 0:
+        faible = "BTC" if ea["BTC"]["entrainement"]["sharpe"] < ea["ETH"]["entrainement"]["sharpe"] else "ETH"
+        A.append(f"Le champion perd sur {faible} à l'entraînement : il ne marche que sur un des deux actifs.")
     rob = ch.get("robustesse") or {}
     if rob.get("ratio") is not None and rob["ratio"] < 0.5:
         A.append(f"Peu robuste : en bougeant ses réglages de 15 %, sa note tombe à {rob['ratio'] * 100:.0f} % de l'originale. Il est peut-être « appris par cœur ».")
@@ -142,7 +147,7 @@ def compte_rendu(etat, bh, pf):
             R["familles"].append({"cle": f, "nom": info["nom"], "idee": info["idee"], "nb": 0, "val_moyenne": None, "meilleur": None})
     R["familles"].sort(key=lambda x: -(x["val_moyenne"] if x["val_moyenne"] is not None else -99))
     if R["familles"] and R["familles"][-1]["nb"] == 0:
-        A.append(f"La famille « {R['familles'][-1]['nom']} » n'a placé aucune stratégie dans le temple : elle ne marche pas sur BTC 2024.")
+        A.append(f"La famille « {R['familles'][-1]['nom']} » n'a placé aucune stratégie dans le temple : elle ne marche pas sur BTC et ETH 2020-2023.")
     return R
 
 
@@ -155,12 +160,18 @@ def main():
     random.seed()
     maintenant = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
 
-    df = btc_donnees.demo(2023) if args.demo else btc_donnees.charger(2023)
-    c = df["close"][df.index >= pd.Timestamp("2023-10-01", tz="UTC")]
+    prix = {}
+    for sym in labo.ACTIFS:
+        df = btc_donnees.demo(sym, 2019) if args.demo else btc_donnees.charger(sym, 2019)
+        prix[sym] = df["close"][df.index >= pd.Timestamp("2019-10-01", tz="UTC")]
+    c = prix["BTCUSDT"]
     print(f"BTC : {len(c)} heures, dernier prix {c.iloc[-1]:,.0f} $ le {c.index[-1]}")
 
     etat = lire("btc_labo.json", {}, args.demo)
-    gens, essais, change = labo.mettre_a_jour(etat, c, args.budget)
+    if etat.get("version") != labo.VERSION:  # nouvelles règles d'entraînement : on repart de zéro
+        etat = {"version": labo.VERSION, "historique_versions": etat.get("historique_versions", []) + (
+            [{"version": etat.get("version", 1), "generations": etat.get("generations"), "champion": (etat.get("champion_info") or {}).get("nom")}] if etat else [])}
+    gens, essais, change = labo.mettre_a_jour(etat, prix, args.budget)
     ch = etat.get("champion_info")
     print(f"Labo : {gens} générations, {essais} stratégies, champion = {ch['nom'] if ch else '—'}")
 
@@ -173,18 +184,19 @@ def main():
     activite.append({"t": maintenant, "texte": f"Labo : {gens} générations de plus ({etat['generations']} au total)", "detail": f"{essais} stratégies essayées pendant ce passage."})
     activite = activite[-150:]
 
-    bh = labo.buy_hold(c)
+    bh = labo.buy_hold(prix)
     rapport = compte_rendu(etat, bh, pf)
     temple = etat["temple"]
     sortie = {
         "genere_le": maintenant, "mode": "demo" if args.demo else "reel",
         "prix": {"dernier": round(float(c.iloc[-1]), 2), "date": c.index[-1].isoformat(),
                  "variation_24h": round(float(c.iloc[-1] / c.iloc[-25] - 1), 4)},
-        "periodes": {k: v for k, v in labo.PERIODES.items()}, "buy_hold": bh,
+        "periodes": {k: v for k, v in labo.PERIODES.items()}, "buy_hold": bh, "actifs": list(labo.ACTIFS.values()),
+        "ref_nom": "Garder BTC + ETH", "anciennes_versions": etat.get("historique_versions", []),
         "compteurs": {"generations": etat["generations"], "testees": etat["testees"], "passages": len(etat["progression"])},
         "champion": ch and {"id": ch["id"], "nom": ch["nom"], "famille": ch["famille"], "explication": labo.expliquer(ch["genome"]),
                             "genome": ch["genome"], "stats": ch["stats"], "score": ch["score"], "score_val": ch["score_val"],
-                            "robustesse": ch.get("robustesse"), "courbe": labo.courbe(ch["genome"], c)},
+                            "robustesse": ch.get("robustesse"), "courbe": labo.courbe(ch["genome"], prix)},
         "temple": [{k: h[k] for k in ("id", "nom", "famille", "stats", "score", "score_val")} for h in temple[:25]],
         "familles": {k: {"nom": v["nom"], "idee": v["idee"]} for k, v in labo.FAMILLES.items()},
         "progression": etat["progression"][-300:],

@@ -37,15 +37,15 @@ window.LECONS = [
 <p>Le bot trade sur le marché <b>actuel</b>, en direct, mais avec 10 000 € qui n'existent pas. Contrairement au backtest, personne ne connaît la suite : impossible de tricher, même sans le vouloir.</p>
 <p>Chaque soir de semaine, GitHub lance le bot : il récupère les prix, refait les tests, et le Trader fictif passe ses ordres.</p>
 <p><b>Durée</b> : 3 mois minimum, idéalement 6. <b>Ce qu'on vérifie</b> : les résultats en direct ressemblent-ils au backtest ? S'ils sont bien pires, c'était du surapprentissage.</p>`},
-{id:"labo", titre:"Le Labo BTC : un bot qui s'améliore seul", html:`
+{id:"labo", titre:"Le Labo crypto : un bot qui s'améliore seul", html:`
 <p>Le Labo fonctionne comme une <b>sélection naturelle</b> de stratégies :</p>
 <ol><li>Il invente 40 stratégies au hasard (tendance, RSI, cassure, retour à la moyenne, MACD), avec ou sans stop de perte.</li>
-<li>Il les note sur <b>janvier-août 2024</b> (l'entraînement).</li>
+<li>Il les note sur <b>BTC et ETH, 2020-2023</b> (l'entraînement) : hausse, krach de 2022, reprise. Une stratégie doit marcher sur les deux.</li>
 <li>Il garde les meilleures, les <b>mélange</b> entre elles et les <b>modifie un peu</b> : c'est une nouvelle génération.</li>
 <li>Il recommence, des centaines de fois par heure. À chaque passage, il repart de ses meilleures trouvailles.</li></ol>
-<p><b>Le danger</b> : à force d'essayer des milliers de stratégies sur les mêmes 8 mois, il finit par les apprendre par cœur. D'où 3 périodes séparées :</p>
-<ul><li><b>Entraînement</b> (janv.-août 2024) : la seule que l'évolution voit.</li>
-<li><b>Validation</b> (sept.-déc. 2024) : le Juge choisit le champion ici.</li>
+<p><b>Le danger</b> : à force d'essayer des milliers de stratégies sur les mêmes données, il finit par les apprendre par cœur. D'où 3 périodes séparées :</p>
+<ul><li><b>Entraînement</b> (2020-2023, BTC et ETH) : la seule période que l'évolution voit.</li>
+<li><b>Validation</b> (2024) : le Juge choisit le champion ici.</li>
 <li><b>Examen final</b> (2025) : ne sert jamais à choisir. Il dit seulement si ça tient vraiment.</li></ul>
 <p>Le <b>Testeur de robustesse</b> bouge aussi les réglages du champion de 15 %. Si la note s'effondre, c'était un coup de chance sur un réglage précis.</p>`},
 {id:"risques", titre:"Risques et réalité", html:`

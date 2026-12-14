@@ -1,11 +1,12 @@
-"""Le Labo BTC : il invente des stratégies, les teste sur BTC 2024, garde les meilleures,
+"""Le Labo crypto : il invente des stratégies, les teste sur BTC et ETH 2020-2023, garde les meilleures,
 les fait « se reproduire » (mélange + petites modifications) et recommence.
 Chaque passage repart de la population précédente : il s'améliore tout seul.
 
 Garde-fou anti-surapprentissage :
-  - ENTRAÎNEMENT  : janvier → août 2024   (le seul que l'évolution voit)
-  - VALIDATION    : septembre → décembre 2024 (sert à choisir le champion)
+  - ENTRAÎNEMENT  : 2020 → 2023, sur BTC ET ETH (hausse, krach 2022, reprise) : le seul que l'évolution voit
+  - VALIDATION    : 2024 (sert à choisir le champion)
   - EXAMEN FINAL  : 2025 (jamais utilisé pour choisir : il dit seulement la vérité)
+Une stratégie doit marcher sur les deux actifs : sa note mélange la moyenne et le pire des deux.
 """
 import hashlib
 import json
@@ -17,9 +18,11 @@ import pandas as pd
 
 FRAIS = 0.001 + 0.0005  # 0,1 % de frais + 0,05 % de glissement par ordre
 HEURES_AN = 24 * 365
+VERSION = 2
+ACTIFS = {"BTCUSDT": "BTC", "ETHUSDT": "ETH"}
 PERIODES = {
-    "entrainement": ("2024-01-01", "2024-08-31 23:00"),
-    "validation": ("2024-09-01", "2024-12-31 23:00"),
+    "entrainement": ("2020-01-01", "2023-12-31 23:00"),
+    "validation": ("2024-01-01", "2024-12-31 23:00"),
     "examen": ("2025-01-01", "2025-12-31 23:00"),
     "recent": ("2026-01-01", "2100-01-01"),
 }
@@ -179,45 +182,66 @@ def stats(r, chg):
         return None
     cap = (1 + r).cumprod()
     sd = r.std()
+    n = float(chg.sum())
     return {
         "rendement": round(float(cap.iloc[-1] - 1), 4),
         "sharpe": round(float(r.mean() / sd * np.sqrt(HEURES_AN)) if sd > 0 else 0.0, 2),
         "pire_chute": round(float((cap / cap.cummax() - 1).min()), 4),
-        "trades": int(chg.sum() // 2 + chg.sum() % 2),
+        "trades": int(n // 2 + n % 2),
+        "annees": round(len(r) / HEURES_AN, 2),
         "exposition": None,
     }
 
 
-def evaluer(g, c):
-    pos = positions(g, c)
-    r, chg = rendements(pos, c)
+def _par_periode(r, chg, pos):
     out = {}
     for nom, (d, f) in PERIODES.items():
         m = (r.index >= pd.Timestamp(d, tz="UTC")) & (r.index <= pd.Timestamp(f, tz="UTC"))
-        s = stats(r[m], chg[m])
-        if s:
-            s["exposition"] = round(float(pos[m].mean()), 3)
-        out[nom] = s
+        st = stats(r[m], chg[m])
+        if st:
+            st["exposition"] = round(float(pos[m].mean()), 3)
+        out[nom] = st
     return out
 
 
-def score(s):
-    """La note que l'évolution cherche à maximiser (sur l'entraînement uniquement)."""
+def evaluer(g, prix):
+    """prix = {symbole: série des clôtures}. Renvoie les stats du panier 50/50 par période,
+    et dans « actifs » les stats de chaque actif."""
+    rs, chgs, poss, actifs = [], [], [], {}
+    for sym, c in prix.items():
+        pos = positions(g, c) if g is not None else pd.Series(1, index=c.index)
+        r, chg = rendements(pos, c)
+        actifs[ACTIFS[sym]] = _par_periode(r, chg, pos)
+        rs.append(r), chgs.append(chg), poss.append(pos)
+    r = pd.concat(rs, axis=1).fillna(0).mean(axis=1)
+    chg = pd.concat(chgs, axis=1).fillna(0).sum(axis=1)
+    pos = pd.concat(poss, axis=1).fillna(0).mean(axis=1)
+    out = _par_periode(r, chg, pos)
+    out["actifs"] = actifs
+    return out
+
+
+def _note(s):
     if not s:
         return -9
     note = s["sharpe"]
-    if s["trades"] < 4:
+    if s["trades"] < 3 * max(s["annees"], 0.3):
         note -= 1.5           # trop peu d'ordres : résultat dû au hasard
-    if s["pire_chute"] < -0.35:
+    if s["pire_chute"] < -0.45:
         note -= 1.0           # chute insupportable
-    note -= max(0, s["trades"] - 120) * 0.005  # les frais mangent tout
-    return round(note, 3)
+    note -= max(0, s["trades"] / max(s["annees"], 0.1) - 180) * 0.005  # les frais mangent tout
+    return note
 
 
-def score_validation(s):
-    if not s:
-        return -9
-    return round(s["sharpe"] - (1.0 if s["trades"] < 2 else 0), 3)
+def score(ev, periode="entrainement"):
+    """La note que l'évolution cherche à maximiser (sur l'entraînement uniquement) :
+    moitié moyenne des actifs, moitié le pire actif. Une stratégie doit marcher partout."""
+    notes = [_note(a[periode]) for a in ev["actifs"].values()]
+    return round(0.5 * float(np.mean(notes)) + 0.5 * min(notes), 3)
+
+
+def score_validation(ev):
+    return score(ev, "validation")
 
 
 # ---------------------------------------------------------------- évolution
@@ -232,7 +256,7 @@ def evoluer(etat, c, budget_s=420, taille=40):
         if k not in memo:
             memo[k] = (evaluer(g, c), g)
         ev = memo[k][0]
-        return score(ev["entrainement"])
+        return score(ev)
 
     gens = 0
     while time.time() - t0 < budget_s:
@@ -258,19 +282,19 @@ def mettre_a_jour(etat, c, budget_s=420):
     temple = {h["id"]: h for h in etat.get("temple", [])}
     for k, (ev, g) in memo.items():
         temple[k] = {"id": k, "genome": g, "nom": nommer(g), "famille": g["famille"], "stats": ev,
-                     "score": score(ev["entrainement"]), "score_val": score_validation(ev["validation"])}
+                     "score": score(ev), "score_val": score_validation(ev)}
     # on réévalue les anciens (les données récentes changent)
     for h in temple.values():
         if h["id"] not in memo:
             h["stats"] = evaluer(h["genome"], c)
+            h["score"], h["score_val"] = score(h["stats"]), score_validation(h["stats"])
     classement = sorted(temple.values(), key=lambda h: -h["score"])
     # Temple de la renommée : les 40 meilleurs à l'entraînement, en gardant de la variété de familles
     garde, par_fam, vus = [], {}, set()
     for h in classement:
         st = h["stats"]
         # deux stratégies qui font exactement les mêmes ordres sont des doublons : on n'en garde qu'une
-        empreinte = (st["entrainement"]["rendement"], st["entrainement"]["trades"],
-                     st["validation"]["rendement"] if st["validation"] else None)
+        empreinte = (st["entrainement"]["rendement"], st["entrainement"]["trades"], h["score_val"])
         if empreinte in vus:
             continue
         vus.add(empreinte)
@@ -288,6 +312,7 @@ def mettre_a_jour(etat, c, budget_s=420):
     if ancien is None and etat.get("champion_info"):
         ancien = etat["champion_info"]
         ancien["stats"] = evaluer(ancien["genome"], c)
+        ancien["score"], ancien["score_val"] = score(ancien["stats"]), score_validation(ancien["stats"])
     change = False
     if meilleur and (ancien is None or meilleur["score_val"] > ancien["score_val"] + 0.05):
         change = ancien is None or meilleur["id"] != ancien["id"]
@@ -309,36 +334,28 @@ def mettre_a_jour(etat, c, budget_s=420):
 def robustesse(g, c, n=10):
     """Testeur de robustesse : on bouge chaque réglage de ±15 %. Une vraie bonne stratégie
     reste bonne ; une stratégie « apprise par cœur » s'effondre."""
-    base = score(evaluer(g, c)["entrainement"])
+    base = score(evaluer(g, c))
     rng_state = random.getstate()
     random.seed(cle(g))
-    notes = [score(evaluer(muter(g, force=0.15), c)["entrainement"]) for _ in range(n)]
+    notes = [score(evaluer(muter(g, force=0.15), c)) for _ in range(n)]
     random.setstate(rng_state)
     moy = float(np.mean(notes))
     return {"score_base": base, "score_voisins": round(moy, 3),
             "ratio": round(moy / base, 2) if base > 0 else None}
 
 
-def courbe(g, c, pas="1D"):
-    pos = positions(g, c)
-    r, _ = rendements(pos, c)
-    cap = (1 + r).cumprod().resample(pas).last()
-    bh = (c / c.iloc[0]).resample(pas).last()
+def courbe(g, prix, pas="1D"):
+    """Courbe du panier 50/50 (stratégie) contre « garder les deux » (référence)."""
+    rs, refs = [], []
+    for c in prix.values():
+        r, _ = rendements(positions(g, c), c)
+        rs.append(r)
+        refs.append(c.pct_change().fillna(0))
+    cap = (1 + pd.concat(rs, axis=1).fillna(0).mean(axis=1)).cumprod().resample(pas).last()
+    ref = (1 + pd.concat(refs, axis=1).fillna(0).mean(axis=1)).cumprod().resample(pas).last()
     return {"dates": [d.strftime("%Y-%m-%d") for d in cap.index], "strategie": [round(float(v), 4) for v in cap],
-            "reference": [round(float(v), 4) for v in bh]}
+            "reference": [round(float(v), 4) for v in ref]}
 
 
-def buy_hold(c):
-    pos = pd.Series(1, index=c.index)
-    return evaluer_pos(pos, c)
-
-
-def evaluer_pos(pos, c):
-    r, chg = rendements(pos, c)
-    out = {}
-    for nom, (d, f) in PERIODES.items():
-        m = (r.index >= pd.Timestamp(d, tz="UTC")) & (r.index <= pd.Timestamp(f, tz="UTC"))
-        out[nom] = stats(r[m], chg[m])
-        if out[nom]:
-            out[nom]["exposition"] = 1.0
-    return out
+def buy_hold(prix):
+    return evaluer(None, prix)

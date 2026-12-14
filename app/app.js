@@ -11,10 +11,10 @@ const B = window.NEBULA_BTC || null;
 if (B) {
   D.familles.push({ nom: 'Labo BTC', couleur: '#FF9F43', description: 'Ils inventent, testent et améliorent des stratégies BTC jour et nuit.' });
   const ch = B.champion, pfB = B.portefeuille;
-  [['Collecteur BTC', 'Télécharge les bougies d\'une heure du BTC (API publiques, sans compte).', `Dernier prix ${usd(B.prix.dernier)} (${(B.prix.variation_24h * 100).toFixed(1).replace('.', ',')} % sur 24 h)`],
-   ['Générateur de stratégies', 'Invente des stratégies au hasard dans 5 familles (tendance, RSI, cassure, retour à la moyenne, MACD).', `${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées`],
+  [['Collecteur crypto', 'Télécharge les bougies d\'une heure du BTC et de l\'ETH depuis 2019 (API publiques, sans compte).', `Dernier prix ${usd(B.prix.dernier)} (${(B.prix.variation_24h * 100).toFixed(1).replace('.', ',')} % sur 24 h)`],
+   ['Générateur de stratégies', 'Invente des stratégies au hasard dans 5 familles et les note sur BTC et ETH, 2020-2023.', `${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées`],
    ['Éleveur', 'Mélange et modifie un peu les meilleures stratégies pour en créer de nouvelles, génération après génération.', `${B.compteurs.generations.toLocaleString('fr-FR')} générations`],
-   ['Juge de validation', 'Choisit le champion sur sept.-déc. 2024, une période que l\'évolution ne voit pas.', ch ? `Champion : ${ch.nom}` : 'Pas encore de champion'],
+   ['Juge de validation', 'Choisit le champion sur 2024, une année que l\'évolution ne voit pas.', ch ? `Champion : ${ch.nom}` : 'Pas encore de champion'],
    ['Examinateur 2025', 'Fait passer l\'examen final sur 2025. Ne sert jamais à choisir : il dit seulement la vérité.', ch && ch.stats.examen ? `Champion à l'examen : ${(ch.stats.examen.rendement * 100).toFixed(1).replace('.', ',')} %` : '—'],
    ['Testeur de robustesse', 'Bouge les réglages du champion de 15 % pour voir s\'il tient encore.', ch && ch.robustesse && ch.robustesse.ratio != null ? `Garde ${Math.round(ch.robustesse.ratio * 100)} % de sa note` : '—'],
    ['Trader BTC fictif', 'Applique le champion en direct, toutes les heures, avec 10 000 $ fictifs.', `${usd(pfB.valeur)} · ${pfB.btc > 0 ? 'en BTC' : 'en cash'}`],
@@ -293,14 +293,14 @@ PAGES.apprendre = () => {
 
 // ---------------------------------------------------------------- BTC
 const ZONES = () => [
-  { debut: B.periodes.entrainement[0], fin: B.periodes.entrainement[1].slice(0, 10), couleur: '#ffffff08', nom: 'Entraînement (janv.-août 2024)' },
-  { debut: B.periodes.validation[0], fin: B.periodes.validation[1].slice(0, 10), couleur: '#4fc3f714', nom: 'Validation (sept.-déc. 2024)' },
+  { debut: B.periodes.entrainement[0], fin: B.periodes.entrainement[1].slice(0, 10), couleur: '#ffffff08', nom: 'Entraînement (2020-2023)' },
+  { debut: B.periodes.validation[0], fin: B.periodes.validation[1].slice(0, 10), couleur: '#4fc3f714', nom: 'Validation (2024)' },
   { debut: B.periodes.examen[0], fin: B.periodes.examen[1].slice(0, 10), couleur: '#ffb34712', nom: 'Examen final 2025 (jamais vu)' },
 ];
 const pasEncore = () => '<div class="contenu"><h1>₿ Labo BTC</h1><div class="info">Le Labo BTC n\'a pas encore tourné. Le premier passage arrive dans moins d\'une heure.</div></div>';
 const ligneStats = (nom, st, ref, cls = '') => !st ? '' : `<tr><td class="${cls}">${nom}</td><td class="${couleurSigne(st.rendement)}"><b>${pct(st.rendement)}</b></td><td class="gris">${ref ? pct(ref.rendement) : '—'}</td><td>${num(st.sharpe)}</td><td class="gris">${ref ? num(ref.sharpe) : '—'}</td><td class="rouge">${pct(st.pire_chute)}</td><td>${st.trades}</td><td>${Math.round(st.exposition * 100)} %</td></tr>`;
-const tableStats = (stats, bh) => `<table><tr><th>Période</th><th>Rendement</th><th>BTC seul</th><th>Sharpe</th><th>BTC seul</th><th>Pire chute</th><th>Allers-retours</th><th>Investi</th></tr>
-  ${ligneStats('Entraînement · janv.-août 2024', stats.entrainement, bh.entrainement)}${ligneStats('Validation · sept.-déc. 2024', stats.validation, bh.validation, 'bleu')}${ligneStats('Examen final · 2025', stats.examen, bh.examen, 'or')}${ligneStats('2026 (en cours)', stats.recent, bh.recent, 'gris')}</table>`;
+const tableStats = (stats, bh, titre = '') => `<table><tr><th>${titre || 'Période'}</th><th>Rendement</th><th>En gardant</th><th>Sharpe</th><th>En gardant</th><th>Pire chute</th><th>Allers-retours</th><th>Investi</th></tr>
+  ${ligneStats('Entraînement · 2020-2023', stats.entrainement, bh.entrainement)}${ligneStats('Validation · 2024', stats.validation, bh.validation, 'bleu')}${ligneStats('Examen final · 2025', stats.examen, bh.examen, 'or')}${ligneStats('2026 (en cours)', stats.recent, bh.recent, 'gris')}</table>`;
 
 PAGES.compte = () => {
   if (!B) return pasEncore();
@@ -310,8 +310,8 @@ PAGES.compte = () => {
   <p class="sous">Écrit automatiquement à chaque passage du Labo (toutes les heures). Dernière mise à jour : ${heureFr(B.genere_le)}. ${B.compteurs.passages} passage(s) depuis le début.</p>
   <div class="grille" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
    ${kpi('Stratégies essayées', B.compteurs.testees.toLocaleString('fr-FR'), `<span class="gris">${B.compteurs.generations.toLocaleString('fr-FR')} générations</span>`)}
-   ${ch ? kpi('Champion · validation', pct(ch.stats.validation.rendement), `<span class="gris">BTC seul : ${pct(B.buy_hold.validation.rendement)}</span>`, couleurSigne(ch.stats.validation.rendement)) : ''}
-   ${ch && ch.stats.examen ? kpi('Champion · examen 2025', pct(ch.stats.examen.rendement), `<span class="gris">BTC seul : ${pct(B.buy_hold.examen.rendement)}</span>`, couleurSigne(ch.stats.examen.rendement)) : ''}
+   ${ch ? kpi('Champion · validation 2024', pct(ch.stats.validation.rendement), `<span class="gris">en gardant : ${pct(B.buy_hold.validation.rendement)}</span>`, couleurSigne(ch.stats.validation.rendement)) : ''}
+   ${ch && ch.stats.examen ? kpi('Champion · examen 2025', pct(ch.stats.examen.rendement), `<span class="gris">en gardant : ${pct(B.buy_hold.examen.rendement)}</span>`, couleurSigne(ch.stats.examen.rendement)) : ''}
    ${kpi('BTC fictif en direct', usd(B.portefeuille.valeur), `<span class="${couleurSigne(B.portefeuille.valeur - 10000)}">${pct(B.portefeuille.valeur / 10000 - 1)}</span> <span class="gris">depuis le ${dateFr(B.portefeuille.debut)}</span>`)}
   </div>
   <div class="carte" style="margin-bottom:14px"><h3>En résumé</h3>${R.resume.map(r => `<p style="margin:6px 0;line-height:1.5">${esc(r)}</p>`).join('')}</div>
@@ -320,9 +320,10 @@ PAGES.compte = () => {
    ${bloc('👍 Ce qui marche', '#4fc3f7', R.marche, 'Pas encore de stratégie qui gagne en entraînement et en validation.')}
    ${bloc('🔧 À améliorer', '#ffb347', R.ameliorer.map(t => ({ texte: t })), 'Rien à signaler.')}
   </div>
-  <div class="carte" style="margin-bottom:14px"><h3>Quelles familles de stratégies marchent sur BTC 2024 ?</h3><table><tr><th>Famille</th><th>Idée</th><th>Au temple</th><th>Note moyenne en validation</th><th>Meilleure</th></tr>
+  <div class="carte" style="margin-bottom:14px"><h3>Quelles familles de stratégies marchent sur BTC et ETH ?</h3><table><tr><th>Famille</th><th>Idée</th><th>Au temple</th><th>Note moyenne en validation</th><th>Meilleure</th></tr>
    ${R.familles.map(f => `<tr><td><b>${esc(f.nom)}</b></td><td class="gris" style="font-size:12px">${esc(f.idee)}</td><td>${f.nb}</td><td>${f.val_moyenne == null ? '—' : `<div style="display:flex;align-items:center;gap:8px"><div class="barre" style="width:120px"><i style="width:${Math.max(3, Math.min(100, (f.val_moyenne + 1) / 4 * 100))}%;background:${f.val_moyenne > 0 ? '#7bd88f' : '#ff7a7a'}"></i></div>${num(f.val_moyenne)}</div>`}</td><td style="font-size:12px">${esc(f.meilleur || '—')}</td></tr>`).join('')}</table></div>
-  <div class="avert">⚠️ « Très bien » regarde aussi l'examen 2025 pour faire le bilan, mais l'examen ne sert <b>jamais</b> à choisir le champion. Même une stratégie « très bien » peut perdre demain : 2024 et 2025 ont été deux années de forte hausse du BTC.</div>
+  <div class="avert">⚠️ « Très bien » regarde aussi l'examen 2025 pour faire le bilan, mais l'examen ne sert <b>jamais</b> à choisir le champion. Même une stratégie « très bien » peut perdre demain : le passé ne garantit rien.</div>
+  ${B.anciennes_versions && B.anciennes_versions.length ? `<div class="info" style="margin-top:14px">📜 Historique : la version 1 du Labo s'entraînait seulement sur BTC janvier-août 2024. Son champion gagnait +70 % à l'entraînement mais perdait à l'examen 2025 : il avait appris 2024 par cœur. Depuis la version 2, il s'entraîne sur BTC et ETH, 2020-2023.</div>` : ''}
   </div>`;
 };
 
@@ -331,19 +332,20 @@ PAGES.labo = () => {
   const ch = B.champion, pr = B.progression;
   const rob = ch && ch.robustesse;
   return `<div class="contenu"><h1>🧬 Labo BTC</h1>
-  <p class="sous">Toutes les heures, le Labo fait tourner des générations : il garde les meilleures stratégies, les mélange, les modifie un peu, ajoute quelques inconnues, et recommence. Il ne voit que l'entraînement. Le Juge choisit le champion sur la validation.</p>
+  <p class="sous">Toutes les heures, le Labo fait tourner des générations : il garde les meilleures stratégies, les mélange, les modifie un peu, ajoute quelques inconnues, et recommence. Il s'entraîne sur <b>BTC et ETH, 2020-2023</b> (hausse, krach de 2022, reprise). Une stratégie doit marcher sur les deux. Le Juge choisit le champion sur <b class="bleu">2024</b>, l'examen final se passe sur <b class="or">2025</b>.</p>
   ${pr.length > 1 ? `<div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Progression de l'entraînement</h3><div>${legende([['#7bd88f', 'Meilleure note à l\'entraînement'], ['#4fc3f7', 'Note du champion en validation']])}</div></div>
    ${graphe('prog', pr.map(p => p.t), [{ nom: 'Entraînement', valeurs: pr.map(p => p.meilleur_entrainement ?? 0), couleur: '#7bd88f' }, { nom: 'Champion (validation)', valeurs: pr.map(p => p.champion_validation ?? 0), couleur: '#4fc3f7' }], { h: 160, format: num })}
    <p class="gris" style="font-size:12px">Si la courbe verte monte et que la bleue ne suit pas, le Labo apprend 2024 par cœur : c'est le surapprentissage.</p></div>` : ''}
   ${ch ? `<div class="carte" style="margin-bottom:14px"><div class="ligne" style="align-items:flex-start"><div><h3>🏆 Champion actuel</h3><div style="font-size:20px;font-weight:600">${esc(ch.nom)}</div><p class="gris" style="line-height:1.5;margin:6px 0 12px">${esc(ch.explication)}</p></div>
     ${rob && rob.ratio != null ? `<div class="carte" style="width:260px;flex-shrink:0"><div class="gris" style="font-size:12px">Robustesse</div><div style="font-size:24px;font-weight:600" class="${rob.ratio >= .8 ? 'vert' : rob.ratio >= .5 ? 'or' : 'rouge'}">${Math.round(rob.ratio * 100)} %</div><div class="gris" style="font-size:12px">de sa note quand on bouge ses réglages de 15 %</div></div>` : ''}</div>
-    ${graphe('champ', ch.courbe.dates, [{ nom: 'BTC seul', valeurs: ch.courbe.reference, couleur: '#4fc3f7', epaisseur: 1.5, pointille: true }, { nom: 'Champion', valeurs: ch.courbe.strategie, couleur: '#ffb347', remplir: true }], { zones: ZONES(), format: x => 'x' + x.toFixed(2) })}
-    <div style="margin-top:12px">${tableStats(ch.stats, B.buy_hold)}</div></div>` : ''}
+    ${graphe('champ', ch.courbe.dates, [{ nom: 'Garder BTC + ETH', valeurs: ch.courbe.reference, couleur: '#4fc3f7', epaisseur: 1.5, pointille: true }, { nom: 'Champion', valeurs: ch.courbe.strategie, couleur: '#ffb347', remplir: true }], { zones: ZONES(), format: x => 'x' + x.toFixed(2) })}
+    <div style="margin-top:12px">${tableStats(ch.stats, B.buy_hold, 'Panier 50/50')}</div>
+    ${ch.stats.actifs ? `<div class="grille" style="grid-template-columns:1fr 1fr;margin-top:14px">${Object.keys(ch.stats.actifs).map(a => `<div><h3>${a} seul</h3>${tableStats(ch.stats.actifs[a], B.buy_hold.actifs[a], a)}</div>`).join('')}</div>` : ''}</div>` : ''}
   <div class="carte"><h3>Temple de la renommée · les meilleures à l'entraînement</h3><table><tr><th>#</th><th>Stratégie</th><th>Famille</th><th>Entraînement</th><th class="bleu">Validation</th><th class="or">Examen 2025</th><th>Sharpe valid.</th><th>Allers-retours</th></tr>
    ${B.temple.map((h, i) => `<tr><td class="gris">${i + 1}</td><td>${ch && h.id === ch.id ? '🏆 ' : ''}<b>${esc(h.nom)}</b></td><td class="gris">${esc(B.familles[h.famille].nom)}</td>
     <td class="${couleurSigne(h.stats.entrainement.rendement)}">${pct(h.stats.entrainement.rendement)}</td><td class="${couleurSigne(h.stats.validation.rendement)}">${pct(h.stats.validation.rendement)}</td>
     <td class="${h.stats.examen ? couleurSigne(h.stats.examen.rendement) : 'gris'}">${h.stats.examen ? pct(h.stats.examen.rendement) : '—'}</td><td>${num(h.stats.validation.sharpe)}</td><td>${h.stats.entrainement.trades}</td></tr>`).join('')}
-   <tr><td></td><td class="gris">Référence : garder du BTC</td><td></td><td class="gris">${pct(B.buy_hold.entrainement.rendement)}</td><td class="gris">${pct(B.buy_hold.validation.rendement)}</td><td class="gris">${pct(B.buy_hold.examen.rendement)}</td><td class="gris">${num(B.buy_hold.validation.sharpe)}</td><td></td></tr></table></div>
+   <tr><td></td><td class="gris">Référence : garder BTC + ETH</td><td></td><td class="gris">${pct(B.buy_hold.entrainement.rendement)}</td><td class="gris">${pct(B.buy_hold.validation.rendement)}</td><td class="gris">${pct(B.buy_hold.examen.rendement)}</td><td class="gris">${num(B.buy_hold.validation.sharpe)}</td><td></td></tr></table></div>
   </div>`;
 };
 
