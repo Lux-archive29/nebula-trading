@@ -26,7 +26,7 @@ def _binance(symbole, debut_ms, fin_ms):
     """API publique de données de marché Binance (sans clé)."""
     lignes, t = [], debut_ms
     while t < fin_ms:
-        lot = _get("https://data-api.binance.vision/api/v3/klines?symbol={symbole}&interval=1h"
+        lot = _get(f"https://data-api.binance.vision/api/v3/klines?symbol={symbole}&interval=1h"
                    f"&startTime={t}&endTime={fin_ms - 1}&limit=1000")
         if not lot:
             break
@@ -58,8 +58,8 @@ def _telecharger(symbole, debut_ms, fin_ms):
                 print(f"Collecteur {symbole} : {len(df)} bougies via {source.__name__[1:]}")
                 return df
         except Exception as e:  # noqa: BLE001
-            print(f"Collecteur BTC : {source.__name__[1:]} indisponible ({e})")
-    raise SystemExit("Collecteur BTC : aucune source de prix ne répond")
+            print(f"Collecteur {symbole} : {source.__name__[1:]} indisponible ({e})")
+    raise SystemExit(f"Collecteur {symbole} : aucune source de prix ne répond")
 
 
 def _ms(annee):

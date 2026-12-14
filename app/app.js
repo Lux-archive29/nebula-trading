@@ -12,7 +12,7 @@ if (B) {
   D.familles.push({ nom: 'Labo BTC', couleur: '#FF9F43', description: 'Ils inventent, testent et améliorent des stratégies BTC jour et nuit.' });
   const ch = B.champion, pfB = B.portefeuille;
   [['Collecteur crypto', 'Télécharge les bougies d\'une heure du BTC et de l\'ETH depuis 2019 (API publiques, sans compte).', `Dernier prix ${usd(B.prix.dernier)} (${(B.prix.variation_24h * 100).toFixed(1).replace('.', ',')} % sur 24 h)`],
-   ['Générateur de stratégies', 'Invente des stratégies au hasard dans 5 familles et les note sur BTC et ETH, 2020-2023.', `${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées`],
+   ['Générateur de stratégies', 'Invente des stratégies au hasard dans 11 techniques et les note sur BTC et ETH, 2020-2023.', `${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées`],
    ['Éleveur', 'Mélange et modifie un peu les meilleures stratégies pour en créer de nouvelles, génération après génération.', `${B.compteurs.generations.toLocaleString('fr-FR')} générations`],
    ['Juge de validation', 'Choisit le champion sur 2024, une année que l\'évolution ne voit pas.', ch ? `Champion : ${ch.nom}` : 'Pas encore de champion'],
    ['Examinateur 2025', 'Fait passer l\'examen final sur 2025. Ne sert jamais à choisir : il dit seulement la vérité.', ch && ch.stats.examen ? `Champion à l'examen : ${(ch.stats.examen.rendement * 100).toFixed(1).replace('.', ',')} %` : '—'],
@@ -30,7 +30,7 @@ const STRAT = Object.fromEntries(D.strategies.map(s => [s.id, s]));
 const REF = STRAT.reference;
 const P = D.portefeuille;
 
-const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['§', 'BTC · Labo 24 h/24'], ['compte', '📋', 'Compte rendu'], ['labo', '🧬', 'Labo BTC'], ['btc', '₿', 'BTC fictif en direct'],
+const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['§', 'BTC · Labo 24 h/24'], ['compte', '📋', 'Compte rendu'], ['labo', '🧬', 'Labo BTC'], ['entrainement', '🥋', 'Entraînement du champion'], ['btc', '₿', 'BTC fictif en direct'],
   ['§', 'Actions'], ['strategies', '🧠', 'Stratégies'], ['backtests', '⏪', 'Backtests'], ['portefeuille', '💼', 'Portefeuille actions'], ['§', ''], ['apprendre', '📚', 'Apprendre & journal']];
 let galaxie = null;
 
@@ -367,6 +367,58 @@ PAGES.btc = () => {
   ${ch ? `<div class="info" style="margin-bottom:14px"><b>Stratégie suivie :</b> ${esc(ch.nom)}. ${esc(ch.explication)} Quand le Juge élit un nouveau champion, le Trader change de stratégie à l'heure suivante.</div>` : ''}
   <div class="carte"><h3>Ordres fictifs</h3>${pf.ordres.length ? `<table><tr><th>Quand</th><th>Ordre</th><th>Prix</th><th>Montant</th><th>Frais</th><th>Résultat</th><th>Pourquoi</th></tr>
    ${pf.ordres.map(o => `<tr><td style="white-space:nowrap">${heureFr(o.t)}</td><td class="${o.ordre === 'ACHAT' ? 'vert' : 'rouge'}">${o.ordre}</td><td>${usd(o.prix)}</td><td>${usd(o.montant)}</td><td class="gris">${o.frais.toFixed(2)} $</td><td class="${o.resultat == null ? 'gris' : couleurSigne(o.resultat)}">${o.resultat == null ? '—' : pct(o.resultat)}</td><td class="gris" style="font-size:12px">${esc(o.raison)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucun ordre pour l\'instant : le champion attend son signal.</div>'}</div>
+  </div>`;
+};
+
+// ---------------------------------------------------------------- entraînement du champion
+const jourAn = d => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+function grapheTrade(dates, prix, trades, opt = {}) {
+  const w = 1000, h = opt.h || 200, mi = Math.min(...prix), ma = Math.max(...prix), m = (ma - mi) * .08 || 1;
+  const X = i => i / Math.max(1, prix.length - 1) * w, Y = v => h - (v - mi + m) / (ma - mi + 2 * m) * h;
+  const Xp = i => (i / Math.max(1, prix.length - 1) * 100).toFixed(2) + '%', Yp = v => (Y(v) / h * 100).toFixed(2) + '%';
+  let s = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:${h}px">`;
+  for (let k = 1; k < 4; k++) s += `<line x1="0" x2="${w}" y1="${h * k / 4}" y2="${h * k / 4}" stroke="#1a1c28"/>`;
+  trades.forEach(t => { const x1 = X(t.entree), x2 = X(t.sortie ?? prix.length - 1); s += `<rect x="${x1}" y="0" width="${Math.max(1, x2 - x1)}" height="${h}" fill="${t.resultat >= 0 ? '#7bd88f1c' : '#ff7a7a1c'}"/>` });
+  s += `<polyline points="${prix.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="#e8e8ee" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+  let marques = '';
+  (opt.phases || []).forEach(p => marques += `<div style="position:absolute;left:${Xp(p.debut)};top:2px;font-size:10px;color:#6c6e7e;border-left:1px dashed #333;padding-left:4px;height:100%">${esc(p.nom)}</div>`);
+  trades.forEach(t => {
+    marques += `<div title="Achat" style="position:absolute;left:${Xp(t.entree)};top:${Yp(prix[t.entree])};transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#7bd88f;border:2px solid #05060a"></div>`;
+    if (t.sortie != null) marques += `<div title="Vente" style="position:absolute;left:${Xp(t.sortie)};top:${Yp(prix[t.sortie])};transform:translate(-50%,-50%);width:11px;height:11px;border-radius:2px;background:#ff7a7a;border:2px solid #05060a"></div>`;
+  });
+  return `<div style="position:relative">${s}${marques}</div><div class="ligne gris" style="font-size:11px;margin-top:4px"><span>${opt.debut || ''}</span><span><span class="pt" style="background:#7bd88f"></span>achat <span class="pt" style="background:#ff7a7a;border-radius:2px;margin-left:10px"></span>vente</span><span>${opt.fin || ''}</span></div>`;
+}
+
+PAGES.entrainement = () => {
+  if (!B || !B.entrainement_champion) return pasEncore();
+  const E = B.entrainement_champion, T = E.terrain, S = E.stats_reels, ch = B.champion;
+  const statut = b => !b.nb_temple ? '<span class="badge b-gris">pas encore retenue</span>' : b.meilleur && b.meilleur.score_val > 0.5 ? '<span class="badge b-vert">prometteuse</span>' : b.meilleur && b.meilleur.score_val > 0 ? '<span class="badge b-bleu">en test</span>' : '<span class="badge b-rouge">ne marche pas encore</span>';
+  return `<div class="contenu"><h1>🥋 Entraînement du champion</h1>
+  <p class="sous">Le champion <b class="or">${esc(ch.nom)}</b> s'entraîne ici. Il ne voit jamais ces pages pour décider : elles servent à <b>toi</b>, pour comprendre comment il trade. En parallèle, il continue de trader le BTC en direct (onglet ₿).</p>
+  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>🎮 Terrain d'entraînement : un marché totalement inventé</h3><span class="gris" style="font-size:12px">nouveau terrain chaque jour</span></div>
+   <p class="gris" style="margin-top:0;line-height:1.5">Un faux marché avec des phases de hausse, de krach, de stagnation… Le champion y applique exactement ses règles. Zones vertes = trades gagnants, zones rouges = trades perdants.</p>
+   ${grapheTrade(T.dates, T.prix, T.trades, { phases: T.phases, h: 240, debut: 'Jour 1', fin: 'Jour ' + Math.round(T.prix.length * 4 / 24) })}
+   <div class="grille" style="grid-template-columns:repeat(4,1fr);margin-top:14px">
+    ${kpi('Trades', T.nb, `<span class="gris">${T.gagnants} gagnants · ${T.nb - T.gagnants} perdants</span>`)}
+    ${kpi('Résultat du champion', pct(T.gain), '<span class="gris">frais compris</span>', couleurSigne(T.gain))}
+    ${kpi('Si on avait juste gardé', pct(T.garder), '<span class="gris">sur le même faux marché</span>', couleurSigne(T.garder))}
+    ${kpi('Verdict', T.gain > T.garder ? '<span class="vert" style="font-size:18px">Mieux que garder</span>' : '<span class="rouge" style="font-size:18px">Moins bien que garder</span>', '<span class="gris">sur ce terrain-là seulement</span>')}
+   </div></div>
+  <div class="carte" style="margin-bottom:14px"><h3>📈 Ses vrais trades sur le BTC (2025-2026, jamais vus pendant l'entraînement)</h3>
+   ${S.nb ? `<p class="gris" style="margin-top:0">${S.nb} trades · ${S.gagnants} gagnants · résultat moyen ${pct(S.moyenne)} · meilleur ${pct(S.meilleur)} · pire ${pct(S.pire)} · durée moyenne ${Math.round(S.duree_moyenne_h / 24 * 10) / 10} jours</p>
+   <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">${E.reels.map(t => `<div class="carte" style="background:#0d0e15">
+     <div class="ligne"><b class="${couleurSigne(t.resultat)}" style="font-size:18px">${pct(t.resultat)}</b><span class="gris" style="font-size:12px">${jourAn(t.date_entree)} → ${t.date_sortie ? jourAn(t.date_sortie) : 'en cours'}</span></div>
+     ${grapheTrade(t.dates, t.prix, [{ entree: t.entree, sortie: t.sortie, resultat: t.resultat }], { h: 140 })}
+     <table style="font-size:12px;margin-top:6px"><tr><td class="gris">Achat</td><td>${usd(t.prix_entree)}</td><td class="gris">Vente</td><td>${usd(t.prix_sortie)}</td></tr>
+     <tr><td class="gris">Durée</td><td>${t.duree_h < 48 ? t.duree_h + ' h' : Math.round(t.duree_h / 24) + ' jours'}</td><td class="gris">Pourquoi la vente</td><td>${esc(t.sortie_raison)}</td></tr></table></div>`).join('')}</div>
+   <div class="info" style="margin-top:12px"><b>Pourquoi il achète :</b> ${esc(E.entree_raison)}</div>` : '<div class="vide">Le champion n\'a encore fait aucun trade sur 2025-2026.</div>'}</div>
+  <div class="carte"><h3>📚 Bibliothèque de techniques (trouvées sur le web, testées par le Labo)</h3>
+   <p class="gris" style="margin-top:0;line-height:1.5">Chaque technique devient une « famille » que le Labo peut tester, mélanger et ajuster. Elles passent toutes le même contrôle : entraînement 2020-2023, choix sur 2024, examen 2025. Une technique célèbre n'est pas forcément rentable sur la crypto.</p>
+   <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${B.bibliotheque.map(b => `<div class="carte" style="background:#0d0e15">
+    <div class="ligne"><b>${esc(b.nom)}</b>${statut(b)}</div>
+    <p style="font-size:13px;line-height:1.5;margin:8px 0"><b class="gris">Règles :</b> ${esc(b.regles)}</p>
+    <p style="font-size:13px;line-height:1.5;margin:8px 0;color:#b8bac6"><b class="gris">Exemple :</b> ${esc(b.exemple)}</p>
+    <div class="ligne" style="font-size:12px"><span class="gris">${b.nb_temple ? `${b.nb_temple} au temple · meilleure : ${esc(b.meilleur.nom)} (examen ${b.meilleur.examen == null ? '—' : pct(b.meilleur.examen)})` : 'Aucune version au temple pour l\'instant'}</span><a href="${b.source}" target="_blank" rel="noopener" class="bleu">source ↗</a></div></div>`).join('')}</div></div>
   </div>`;
 };
 

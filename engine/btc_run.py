@@ -69,6 +69,101 @@ def trader(pf, champion, c, maintenant):
     return pf, evenement
 
 
+# ---------------------------------------------------------------- entraînement du champion
+def _fenetre(c, t, avant=72, apres=72, max_points=240):
+    i0 = max(0, t["i_entree"] - avant)
+    i1 = min(len(c) - 1, (t["i_sortie"] if t["i_sortie"] is not None else len(c) - 1) + apres)
+    pas = max(1, (i1 - i0) // max_points)
+    idx = list(range(i0, i1 + 1, pas))
+    proche = lambda i: min(range(len(idx)), key=lambda k: abs(idx[k] - i))  # noqa: E731
+    return {
+        "dates": [c.index[i].isoformat(timespec="minutes") for i in idx],
+        "prix": [round(float(c.iloc[i]), 2) for i in idx],
+        "entree": proche(t["i_entree"]), "sortie": proche(t["i_sortie"]) if t["i_sortie"] is not None else None,
+        "date_entree": c.index[t["i_entree"]].isoformat(timespec="minutes"),
+        "date_sortie": c.index[t["i_sortie"]].isoformat(timespec="minutes") if t["i_sortie"] is not None else None,
+        "prix_entree": round(t["prix_entree"], 2), "prix_sortie": round(t["prix_sortie"], 2),
+        "resultat": round(t["resultat"] - 2 * labo.FRAIS, 4), "sortie_raison": t["sortie"],
+        "duree_h": (t["i_sortie"] if t["i_sortie"] is not None else len(c) - 1) - t["i_entree"],
+    }
+
+
+def marche_fictif(graine, n=2600):
+    """Un marché INVENTÉ avec des phases (hausse, stagnation, krach, reprise) pour entraîner le champion."""
+    rng = np.random.default_rng(graine)
+    phases = [("Hausse", 0.0009, 0.007), ("Stagnation", 0.0, 0.005), ("Krach", -0.0025, 0.012),
+              ("Reprise", 0.0006, 0.008), ("Faux départ", 0.0004, 0.009), ("Chute lente", -0.0006, 0.006)]
+    rng.shuffle(phases)
+    r, etiquettes, i = [], [], 0
+    while len(r) < n:
+        nom, mu, sd = phases[i % len(phases)]
+        long = int(rng.integers(200, 500))
+        r += list(rng.normal(mu, sd, long))
+        etiquettes.append((len(r) - long, nom))
+        i += 1
+    r = np.array(r[:n])
+    idx = pd.date_range("2030-01-01", periods=n, freq="h", tz="UTC")
+    return pd.Series(50_000 * np.exp(np.cumsum(r)), index=idx), etiquettes
+
+
+def entrainement_champion(ch, c, aujourd_hui):
+    if not ch:
+        return None
+    g = ch["genome"]
+    # 1. Terrain d'entraînement fictif (change chaque jour)
+    graine = int(aujourd_hui.replace("-", ""))
+    m, phases = marche_fictif(graine)
+    j = []
+    labo.positions(g, m, j)
+    debut = 1000  # les 1000 premières heures servent à chauffer les indicateurs
+    j = [t for t in j if t["i_entree"] >= debut]
+    pas = 4
+    idx = list(range(debut, len(m), pas))
+    pos_idx = lambda i: (i - debut) // pas  # noqa: E731
+    gain = float(np.prod([1 + t["resultat"] - 2 * labo.FRAIS for t in j]) - 1) if j else 0.0
+    terrain = {
+        "graine": graine, "dates": [m.index[i].isoformat(timespec="minutes") for i in idx],
+        "prix": [round(float(m.iloc[i]), 1) for i in idx],
+        "phases": [{"debut": pos_idx(max(d, debut)), "nom": n} for d, n in phases if d + 300 > debut],
+        "trades": [{"entree": pos_idx(t["i_entree"]), "sortie": pos_idx(t["i_sortie"]) if t["i_sortie"] is not None else None,
+                    "resultat": round(t["resultat"] - 2 * labo.FRAIS, 4), "raison": t["sortie"]} for t in j],
+        "gain": round(gain, 4), "garder": round(float(m.iloc[-1] / m.iloc[debut] - 1), 4),
+        "gagnants": sum(t["resultat"] > 2 * labo.FRAIS for t in j), "nb": len(j),
+    }
+    # 2. Vrais trades sur le BTC (examen 2025 et 2026), jamais vus pendant l'entraînement
+    jr = []
+    labo.positions(g, c, jr)
+    t0 = pd.Timestamp(labo.PERIODES["examen"][0], tz="UTC")
+    jr = [t for t in jr if c.index[t["i_entree"]] >= t0]
+    choix = []
+    if jr:
+        tri = sorted(jr, key=lambda t: t["resultat"])
+        for t in tri[-2:][::-1] + tri[:2] + [jr[-1]]:
+            if t not in choix:
+                choix.append(t)
+    reels = [_fenetre(c, t) for t in choix]
+    stats_reels = {"nb": len(jr), "gagnants": sum(t["resultat"] > 2 * labo.FRAIS for t in jr),
+                   "moyenne": round(float(np.mean([t["resultat"] - 2 * labo.FRAIS for t in jr])), 4) if jr else None,
+                   "meilleur": round(max(t["resultat"] for t in jr), 4) if jr else None,
+                   "pire": round(min(t["resultat"] for t in jr), 4) if jr else None,
+                   "duree_moyenne_h": round(float(np.mean([((t["i_sortie"] or len(c) - 1) - t["i_entree"]) for t in jr])), 1) if jr else None}
+    return {"terrain": terrain, "reels": reels, "stats_reels": stats_reels, "entree_raison": labo.expliquer(g)}
+
+
+def bibliotheque(temple):
+    out = []
+    for t in labo.TECHNIQUES:
+        if t["cle"] == "suiveur_atr":
+            membres = [h for h in temple if h.get("genome", {}).get("suiveur_atr")]
+        else:
+            membres = [h for h in temple if h["famille"] == t["cle"]]
+        meilleur = max(membres, key=lambda h: h["score_val"], default=None)
+        out.append({**t, "nb_temple": len(membres),
+                    "meilleur": meilleur and {"nom": meilleur["nom"], "score_val": meilleur["score_val"],
+                                              "examen": (meilleur["stats"].get("examen") or {}).get("rendement")}})
+    return out
+
+
 # ---------------------------------------------------------------- compte rendu
 def pct(x):
     return f"{x * 100:+.1f} %".replace(".", ",")
@@ -204,6 +299,8 @@ def main():
                          "historique": pf["historique"][-720:], "ordres": pf["ordres"][-40:][::-1],
                          "valeur": pf["historique"][-1]["valeur"], "reference": pf["historique"][-1]["reference"]},
         "activite": activite[::-1][:40], "rapport": rapport,
+        "entrainement_champion": entrainement_champion(ch, c, maintenant[:10]),
+        "bibliotheque": bibliotheque(temple),
     }
     if not args.demo:
         ecrire("btc_labo.json", etat)

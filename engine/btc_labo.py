@@ -39,22 +39,82 @@ FAMILLES = {
     "macd": {"nom": "MACD", "params": {"rapide": (5, 60), "lente": (20, 250), "signal": (5, 60)},
              "idee": "Acheter quand l'élan du prix (MACD) repasse au-dessus de sa ligne de signal."},
 }
-COMMUNS = {"stop": (0.01, 0.20), "objectif": (0.02, 0.50), "filtre": (50, 1200)}
-ENTIERS = {"rapide", "lente", "periode", "entree", "sortie", "n", "signal", "filtre"}
+# Techniques trouvées sur le web (voir TECHNIQUES plus bas pour les sources et exemples)
+FAMILLES.update({
+    "rsi2": {"nom": "RSI 2 de Connors", "params": {"periode": (2, 6), "seuil": (2, 20), "sortie_mm": (3, 72)},
+             "idee": "Acheter un repli très court (RSI 2 très bas), revendre dès que le prix repasse au-dessus d'une moyenne courte."},
+    "supertrend": {"nom": "Supertrend", "params": {"atr_n": (5, 120), "mult": (1.0, 6.0)},
+                   "idee": "Rester acheté tant que le prix reste au-dessus d'une ligne qui suit la tendance à distance de volatilité (ATR)."},
+    "squeeze": {"nom": "Squeeze Bollinger/Keltner", "params": {"n": (10, 200), "k_bb": (1.5, 2.5), "k_kc": (1.0, 2.5)},
+                "idee": "Quand le marché se comprime (bandes de Bollinger dans le canal de Keltner), acheter la sortie par le haut."},
+    "ichimoku": {"nom": "Ichimoku", "params": {"tenkan": (6, 60), "kijun": (20, 200)},
+                 "idee": "Acheter quand la ligne rapide (tenkan) passe au-dessus de la lente (kijun) et que le prix est au-dessus du nuage."},
+    "stochastique": {"nom": "Stochastique", "params": {"k": (5, 120), "d": (3, 20), "bas": (5, 30), "haut": (70, 95)},
+                     "idee": "Acheter quand le %K recroise le %D vers le haut en zone basse, revendre en zone haute."},
+    "volbreak": {"nom": "Cassure de volatilité (Larry Williams)", "params": {"portee": (6, 72), "k": (0.3, 1.5), "sortie_mm": (6, 120)},
+                 "idee": "Acheter quand le prix dépasse le prix d'il y a N heures + une fraction de l'amplitude récente."},
+})
+COMMUNS = {"stop": (0.01, 0.20), "objectif": (0.02, 0.50), "filtre": (50, 1200), "suiveur_atr": (1.5, 8.0)}
+ENTIERS = {"rapide", "lente", "periode", "entree", "sortie", "n", "signal", "filtre", "seuil", "sortie_mm",
+           "atr_n", "tenkan", "kijun", "d", "bas", "haut", "portee"}
+ENTIERS_FAM = {"k": {"stochastique"}}
+
+TECHNIQUES = [
+    {"cle": "tendance", "nom": "Croisement de moyennes mobiles", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/moving-averages-simple-and-exponential",
+     "regles": "Achat quand la moyenne courte croise au-dessus de la longue ; vente au croisement inverse.",
+     "exemple": "Moyennes 50 et 200 jours (le « golden cross ») : en 2020, le BTC croise vers le haut à ~9 000 $ et reste acheté une bonne partie de la hausse."},
+    {"cle": "cassure", "nom": "Tortues (canal de Donchian)", "source": "https://www.ig.com/en/trading-opportunities/turtle-trading--what-is-it-and-what-are-the-rules--180904",
+     "regles": "Achat quand le prix bat son plus haut des 20 (ou 55) derniers jours ; sortie s'il casse son plus bas des 10 (ou 20) jours ; stop à 2 ATR.",
+     "exemple": "Le BTC passe au-dessus de son plus haut des 20 jours à 30 000 $ : on achète. Il retombe sous son plus bas des 10 jours : on sort, même en perte."},
+    {"cle": "rsi", "nom": "RSI classique (30/70)", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/relative-strength-index-rsi",
+     "regles": "Achat quand le RSI 14 descend sous 30 (survendu) ; vente au-dessus de 70 (suracheté).",
+     "exemple": "Après une chute de 15 % en 3 jours, le RSI tombe à 25 : on achète en pariant sur un rebond."},
+    {"cle": "rsi2", "nom": "RSI 2 de Larry Connors", "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/rsi-2",
+     "regles": "Seulement si le prix est au-dessus de sa moyenne 200 jours : achat quand le RSI 2 passe sous 10 ; sortie quand le prix repasse au-dessus de sa moyenne 5 jours.",
+     "exemple": "Le marché est en tendance haussière, mais 2 jours de baisse font tomber le RSI 2 à 4 : on achète le repli, on revend 3 jours plus tard au retour sur la moyenne."},
+    {"cle": "bollinger", "nom": "Retour à la moyenne (Bollinger)", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/bollinger-bands",
+     "regles": "Achat quand le prix sort sous la bande basse (moyenne − 2 écarts-types) ; vente au retour sur la moyenne.",
+     "exemple": "Une mèche brutale fait passer le BTC 2 écarts-types sous sa moyenne 20 jours : on achète, on revend quand il revient à la moyenne."},
+    {"cle": "macd", "nom": "MACD", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/macd-moving-average-convergence-divergence-oscillator",
+     "regles": "Achat quand la ligne MACD (12/26) croise au-dessus de sa ligne de signal (9) ; vente au croisement inverse.",
+     "exemple": "Après une baisse, le MACD repasse au-dessus du signal : l'élan revient, on achète."},
+    {"cle": "supertrend", "nom": "Supertrend", "source": "https://www.barchart.com/education/technical-indicators/supertrend",
+     "regles": "Ligne à 3 ATR sous le prix qui ne fait que monter tant que la tendance tient. Achat quand le prix passe au-dessus, vente quand il casse dessous.",
+     "exemple": "Réglage classique 10 périodes × 3 : la ligne suit le BTC à distance pendant la hausse et le fait sortir quand la tendance se retourne."},
+    {"cle": "squeeze", "nom": "Squeeze Bollinger / Keltner (TTM)", "source": "https://medium.com/mudrex/bollinger-band-and-keltner-channel-trading-strategy-4772f47f06d7",
+     "regles": "Quand les bandes de Bollinger rentrent dans le canal de Keltner, le marché se comprime. Achat à la libération si le prix casse par le haut.",
+     "exemple": "Le BTC stagne 2 semaines entre 60 000 et 62 000 $, les bandes se resserrent, puis il casse 62 500 $ : on achète l'explosion de volatilité."},
+    {"cle": "ichimoku", "nom": "Ichimoku Kinko Hyo", "source": "https://www.oanda.com/us-en/skills-and-insights/education/technical-analysis/indicators-and-oscillators/ichimoku-cloud-trading-guide-key-strategies/",
+     "regles": "Achat quand la tenkan (9) croise au-dessus de la kijun (26) avec le prix au-dessus du nuage ; sortie quand le prix repasse dans le nuage.",
+     "exemple": "Le prix sort du nuage par le haut, la tenkan croise la kijun : les 3 signaux sont alignés, on achète."},
+    {"cle": "stochastique", "nom": "Oscillateur stochastique", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/stochastic-oscillator",
+     "regles": "%K = position du prix dans son range récent. Achat quand %K recroise %D vers le haut sous 20 ; vente au-dessus de 80.",
+     "exemple": "Le BTC est collé en bas de son range de 14 jours (%K à 8), puis %K remonte au-dessus de %D : on achète."},
+    {"cle": "volbreak", "nom": "Cassure de volatilité (Larry Williams)", "source": "https://www.luxalgo.com/library/concept/volatility-breakout/",
+     "regles": "Achat quand le prix dépasse l'ouverture + une fraction (ex. 0,6) de l'amplitude de la veille.",
+     "exemple": "Hier le BTC a bougé de 2 000 $. Aujourd'hui il ouvre à 60 000 $ : on achète s'il dépasse 61 200 $."},
+    {"cle": "suiveur_atr", "nom": "Stop suiveur ATR (Chandelier)", "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/chandelier-exit",
+     "regles": "Module de sortie, combinable avec toutes les techniques : on sort si le prix tombe à plus de 3 ATR sous son plus haut depuis l'achat.",
+     "exemple": "Acheté à 50 000 $, le BTC monte à 70 000 $ ; avec un ATR de 2 000 $, le stop remonte à 64 000 $ et protège le gain."},
+]
 
 
 # ---------------------------------------------------------------- génomes
-def _tirer(nom, bornes):
+def _entier(nom, famille=None):
+    return nom in ENTIERS or famille in ENTIERS_FAM.get(nom, ())
+
+
+def _tirer(nom, bornes, famille=None):
     lo, hi = bornes
-    v = float(np.exp(random.uniform(np.log(lo), np.log(hi)))) if nom in ENTIERS or nom == "filtre" else random.uniform(lo, hi)
-    return int(round(v)) if nom in ENTIERS else round(v, 3)
+    v = float(np.exp(random.uniform(np.log(lo), np.log(hi)))) if _entier(nom, famille) else random.uniform(lo, hi)
+    return int(round(v)) if _entier(nom, famille) else round(v, 3)
 
 
 def nouveau(famille=None):
     famille = famille or random.choice(list(FAMILLES))
     g = {"famille": famille}
     for k, b in FAMILLES[famille]["params"].items():
-        g[k] = _tirer(k, b)
+        g[k] = _tirer(k, b, famille)
     for k, b in COMMUNS.items():
         g[k] = _tirer(k, b) if random.random() < 0.5 else 0
     return corriger(g)
@@ -65,6 +125,12 @@ def corriger(g):
         g["lente"] = int(g["rapide"] * 1.3) + 2
     if g["famille"] == "cassure":
         g["sortie"] = min(g["sortie"], g["entree"])
+    if g["famille"] == "ichimoku" and g["kijun"] <= g["tenkan"]:
+        g["kijun"] = g["tenkan"] * 2 + 1
+    if g["famille"] == "squeeze" and g["k_kc"] >= g["k_bb"]:
+        g["k_kc"] = round(g["k_bb"] * 0.75, 3)
+    for k in COMMUNS:
+        g.setdefault(k, 0)
     return g
 
 
@@ -73,20 +139,20 @@ def muter(g, force=0.25):
     for k, b in {**FAMILLES[g["famille"]]["params"], **COMMUNS}.items():
         if random.random() < 0.4:
             if k in COMMUNS and random.random() < 0.15:
-                e[k] = 0 if e[k] else _tirer(k, b)
+                e[k] = 0 if e.get(k) else _tirer(k, b)
                 continue
-            if not e[k]:
+            if not e.get(k):
                 continue
             v = e[k] * float(np.exp(random.gauss(0, force)))
             v = min(max(v, b[0]), b[1])
-            e[k] = int(round(v)) if k in ENTIERS else round(v, 3)
+            e[k] = int(round(v)) if _entier(k, g["famille"]) else round(v, 3)
     return corriger(e)
 
 
 def croiser(a, b):
     if a["famille"] != b["famille"]:
         return muter(a)
-    return corriger({k: random.choice([a[k], b[k]]) for k in a})
+    return corriger({k: random.choice([a.get(k, 0), b.get(k, 0)]) for k in set(a) | set(b)})
 
 
 def cle(g):
@@ -101,6 +167,12 @@ def nommer(g):
         "cassure": lambda: f"Cassure {p['entree']}h/{p['sortie']}h",
         "bollinger": lambda: f"Retour moyenne {p['n']}h ×{p['k']:.1f}",
         "macd": lambda: f"MACD {p['rapide']}/{p['lente']}/{p['signal']}",
+        "rsi2": lambda: f"RSI-2 Connors ({p['periode']}h < {p['seuil']}, sortie MM {p['sortie_mm']}h)",
+        "supertrend": lambda: f"Supertrend {p['atr_n']}h ×{p['mult']:.1f}",
+        "squeeze": lambda: f"Squeeze {p['n']}h (BB {p['k_bb']:.1f} / KC {p['k_kc']:.1f})",
+        "ichimoku": lambda: f"Ichimoku {p['tenkan']}/{p['kijun']}",
+        "stochastique": lambda: f"Stochastique {p['k']}/{p['d']} ({p['bas']}/{p['haut']})",
+        "volbreak": lambda: f"Cassure de volatilité {p['portee']}h ×{p['k']:.2f}",
     }[f]()
     extras = []
     if g.get("stop"):
@@ -109,6 +181,8 @@ def nommer(g):
         extras.append(f"objectif {g['objectif'] * 100:.0f} %")
     if g.get("filtre"):
         extras.append(f"filtre {g['filtre']}h")
+    if g.get("suiveur_atr"):
+        extras.append(f"suiveur {g['suiveur_atr']:.1f} ATR")
     return base + (" · " + " · ".join(extras) if extras else "")
 
 
@@ -120,6 +194,8 @@ def expliquer(g):
         t += f" Encaisse le gain à +{g['objectif'] * 100:.0f} %."
     if g.get("filtre"):
         t += f" N'achète que si le prix est au-dessus de sa moyenne sur {g['filtre']} heures ({g['filtre'] / 24:.0f} jours)."
+    if g.get("suiveur_atr"):
+        t += f" Stop suiveur : sort si le prix recule de {g['suiveur_atr']:.1f} fois la volatilité (ATR) sous son plus haut depuis l'achat."
     return t
 
 
@@ -144,6 +220,34 @@ def signaux(g, c):
     if f == "bollinger":
         m, s = c.rolling(g["n"]).mean(), c.rolling(g["n"]).std()
         return c < m - g["k"] * s, c > m
+    if f == "rsi2":
+        return _rsi(c, g["periode"]) < g["seuil"], c > c.rolling(g["sortie_mm"]).mean()
+    if f == "supertrend":
+        haut = _supertrend(c.to_numpy(), _atr(c, g["atr_n"]).to_numpy(), g["mult"])
+        h = pd.Series(haut, index=c.index)
+        return h, ~h
+    if f == "squeeze":
+        m, sd, atr = c.rolling(g["n"]).mean(), c.rolling(g["n"]).std(), _atr(c, g["n"])
+        serre = (m + g["k_bb"] * sd) < (m + g["k_kc"] * atr * 1.5)
+        libere = serre.shift(1, fill_value=False) & ~serre
+        return libere & (c > m), c < m
+    if f == "ichimoku":
+        mid = lambda n: (c.rolling(n).max() + c.rolling(n).min()) / 2  # noqa: E731
+        tk, kj = mid(g["tenkan"]), mid(g["kijun"])
+        a = ((tk + kj) / 2).shift(g["kijun"])
+        b = mid(g["kijun"] * 2).shift(g["kijun"])
+        haut_nuage, bas_nuage = np.maximum(a, b), np.minimum(a, b)
+        return (tk > kj) & (c > haut_nuage), (c < bas_nuage) | (tk < kj)
+    if f == "stochastique":
+        lo, hi = c.rolling(g["k"]).min(), c.rolling(g["k"]).max()
+        k = 100 * (c - lo) / (hi - lo).replace(0, np.nan)
+        d = k.rolling(g["d"]).mean()
+        croise_haut = (k > d) & (k.shift(1) <= d.shift(1))
+        return croise_haut & (k < g["bas"] + 15), k > g["haut"]
+    if f == "volbreak":
+        ref = c.shift(g["portee"])
+        amplitude = (c.rolling(g["portee"]).max() - c.rolling(g["portee"]).min()).shift(g["portee"])
+        return c > ref + g["k"] * amplitude, c < c.rolling(g["sortie_mm"]).mean()
     if f == "macd":
         macd = c.ewm(span=g["rapide"], adjust=False).mean() - c.ewm(span=g["lente"], adjust=False).mean()
         sig = macd.ewm(span=g["signal"], adjust=False).mean()
@@ -151,22 +255,63 @@ def signaux(g, c):
     raise ValueError(f)
 
 
-def positions(g, c):
-    """Pour chaque heure : 1 si on détient du BTC après la clôture, 0 sinon (décidé à la clôture)."""
+def _atr(c, n):
+    """Volatilité moyenne (ATR) calculée sur les clôtures horaires."""
+    return c.diff().abs().rolling(int(n)).mean()
+
+
+def _supertrend(px, atr, mult):
+    haut = np.zeros(len(px), bool)
+    ligne_bas, ligne_haut, tendance = np.nan, np.nan, False
+    for i in range(len(px)):
+        if np.isnan(atr[i]):
+            continue
+        bas = px[i] - mult * atr[i]
+        hautb = px[i] + mult * atr[i]
+        ligne_bas = bas if np.isnan(ligne_bas) or px[i - 1] < ligne_bas else max(bas, ligne_bas)
+        ligne_haut = hautb if np.isnan(ligne_haut) or px[i - 1] > ligne_haut else min(hautb, ligne_haut)
+        if tendance and px[i] < ligne_bas:
+            tendance = False
+        elif not tendance and px[i] > ligne_haut:
+            tendance = True
+        haut[i] = tendance
+    return haut
+
+
+def positions(g, c, journal=None):
+    """Pour chaque heure : 1 si on détient l'actif après la clôture, 0 sinon (décidé à la clôture).
+    Si `journal` est une liste, on y note chaque trade avec la raison de sortie."""
     entree, sortie = signaux(g, c)
     filtre = (c > c.rolling(g["filtre"]).mean()).to_numpy() if g.get("filtre") else np.ones(len(c), bool)
     e, s, px = entree.fillna(False).to_numpy(), sortie.fillna(False).to_numpy(), c.to_numpy()
-    stop, obj = g.get("stop") or 0, g.get("objectif") or 0
+    stop, obj, suiv = g.get("stop") or 0, g.get("objectif") or 0, g.get("suiveur_atr") or 0
+    atr = _atr(c, 48).to_numpy() if suiv else None
     pos = np.zeros(len(c), np.int8)
-    dedans, prix_entree = 0, 0.0
+    dedans, prix_entree, plus_haut, i_entree = 0, 0.0, 0.0, 0
     for i in range(len(c)):
         if dedans:
+            plus_haut = max(plus_haut, px[i])
             perf = px[i] / prix_entree - 1
-            if s[i] or (stop and perf <= -stop) or (obj and perf >= obj):
+            raison = None
+            if stop and perf <= -stop:
+                raison = f"stop de perte ({-stop * 100:.0f} %)"
+            elif obj and perf >= obj:
+                raison = f"objectif atteint (+{obj * 100:.0f} %)"
+            elif suiv and atr[i] == atr[i] and px[i] < plus_haut - suiv * atr[i]:
+                raison = "stop suiveur ATR"
+            elif s[i]:
+                raison = "signal de vente"
+            if raison:
                 dedans = 0
+                if journal is not None:
+                    journal.append({"i_entree": i_entree, "i_sortie": i, "prix_entree": float(prix_entree),
+                                    "prix_sortie": float(px[i]), "resultat": float(perf), "sortie": raison})
         elif e[i] and filtre[i]:
-            dedans, prix_entree = 1, px[i]
+            dedans, prix_entree, plus_haut, i_entree = 1, px[i], px[i], i
         pos[i] = dedans
+    if dedans and journal is not None:
+        journal.append({"i_entree": i_entree, "i_sortie": None, "prix_entree": float(prix_entree),
+                        "prix_sortie": float(px[-1]), "resultat": float(px[-1] / prix_entree - 1), "sortie": "toujours en cours"})
     return pd.Series(pos, index=c.index)
 
 
@@ -248,7 +393,9 @@ def score_validation(ev):
 def evoluer(etat, c, budget_s=420, taille=40):
     """Fait tourner des générations jusqu'à épuisement du budget de temps."""
     t0 = time.time()
-    pop = etat.get("population") or [nouveau() for _ in range(taille)]
+    pop = [corriger(dict(g)) for g in etat.get("population", [])] or [nouveau() for _ in range(taille)]
+    presentes = {g["famille"] for g in pop}
+    pop += [nouveau(f) for f in FAMILLES if f not in presentes for _ in range(2)]  # nouvelles techniques : on leur donne une chance
     memo = {}
 
     def note(g):
@@ -294,7 +441,7 @@ def mettre_a_jour(etat, c, budget_s=420):
     for h in classement:
         st = h["stats"]
         # deux stratégies qui font exactement les mêmes ordres sont des doublons : on n'en garde qu'une
-        empreinte = (st["entrainement"]["rendement"], st["entrainement"]["trades"], h["score_val"])
+        empreinte = (round(st["entrainement"]["rendement"], 2), st["entrainement"]["trades"] // 3, round(h["score_val"], 1))
         if empreinte in vus:
             continue
         vus.add(empreinte)
