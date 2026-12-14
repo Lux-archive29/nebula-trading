@@ -265,8 +265,15 @@ def mettre_a_jour(etat, c, budget_s=420):
             h["stats"] = evaluer(h["genome"], c)
     classement = sorted(temple.values(), key=lambda h: -h["score"])
     # Temple de la renommée : les 40 meilleurs à l'entraînement, en gardant de la variété de familles
-    garde, par_fam = [], {}
+    garde, par_fam, vus = [], {}, set()
     for h in classement:
+        st = h["stats"]
+        # deux stratégies qui font exactement les mêmes ordres sont des doublons : on n'en garde qu'une
+        empreinte = (st["entrainement"]["rendement"], st["entrainement"]["trades"],
+                     st["validation"]["rendement"] if st["validation"] else None)
+        if empreinte in vus:
+            continue
+        vus.add(empreinte)
         if par_fam.get(h["famille"], 0) < 12:
             garde.append(h)
             par_fam[h["famille"]] = par_fam.get(h["famille"], 0) + 1
