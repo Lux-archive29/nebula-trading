@@ -4,7 +4,23 @@ const $ = s => document.querySelector(s);
 const pct = (x, signe = true) => x == null ? '—' : (signe && x > 0 ? '+' : '') + (x * 100).toFixed(1).replace('.', ',') + ' %';
 const eur = x => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const eur0 = x => Math.round(x).toLocaleString('fr-FR') + ' €';
-const dateFr = s => new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFr = s => new Date(s.length > 10 ? s : s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const heureFr = s => new Date(s).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const usd = x => Math.round(x).toLocaleString('fr-FR') + ' $';
+const B = window.NEBULA_BTC || null;
+if (B) {
+  D.familles.push({ nom: 'Labo BTC', couleur: '#FF9F43', description: 'Ils inventent, testent et améliorent des stratégies BTC jour et nuit.' });
+  const ch = B.champion, pfB = B.portefeuille;
+  [['Collecteur BTC', 'Télécharge les bougies d\'une heure du BTC (API publiques, sans compte).', `Dernier prix ${usd(B.prix.dernier)} (${(B.prix.variation_24h * 100).toFixed(1).replace('.', ',')} % sur 24 h)`],
+   ['Générateur de stratégies', 'Invente des stratégies au hasard dans 5 familles (tendance, RSI, cassure, retour à la moyenne, MACD).', `${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées`],
+   ['Éleveur', 'Mélange et modifie un peu les meilleures stratégies pour en créer de nouvelles, génération après génération.', `${B.compteurs.generations.toLocaleString('fr-FR')} générations`],
+   ['Juge de validation', 'Choisit le champion sur sept.-déc. 2024, une période que l\'évolution ne voit pas.', ch ? `Champion : ${ch.nom}` : 'Pas encore de champion'],
+   ['Examinateur 2025', 'Fait passer l\'examen final sur 2025. Ne sert jamais à choisir : il dit seulement la vérité.', ch && ch.stats.examen ? `Champion à l'examen : ${(ch.stats.examen.rendement * 100).toFixed(1).replace('.', ',')} %` : '—'],
+   ['Testeur de robustesse', 'Bouge les réglages du champion de 15 % pour voir s\'il tient encore.', ch && ch.robustesse && ch.robustesse.ratio != null ? `Garde ${Math.round(ch.robustesse.ratio * 100)} % de sa note` : '—'],
+   ['Trader BTC fictif', 'Applique le champion en direct, toutes les heures, avec 10 000 $ fictifs.', `${usd(pfB.valeur)} · ${pfB.btc > 0 ? 'en BTC' : 'en cash'}`],
+   ['Rapporteur', 'Écrit le compte rendu : ce qui marche très bien, ce qui marche, ce qu\'il faut améliorer.', `${B.rapport.tres_bien.length} très bien · ${B.rapport.ameliorer.length} à améliorer`],
+  ].forEach(([nom, role, sortie]) => D.agents.push({ nom, famille: 'Labo BTC', actif: true, role, sortie, signal: null }));
+}
 const num = x => x.toFixed(2).replace('.', ',');
 const couleurSigne = x => x > 0 ? 'vert' : x < 0 ? 'rouge' : 'gris';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,7 +30,8 @@ const STRAT = Object.fromEntries(D.strategies.map(s => [s.id, s]));
 const REF = STRAT.reference;
 const P = D.portefeuille;
 
-const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['strategies', '🧠', 'Stratégies'], ['backtests', '⏪', 'Backtests'], ['portefeuille', '💼', 'Portefeuille fictif'], ['apprendre', '📚', 'Apprendre & journal']];
+const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['§', 'BTC · Labo 24 h/24'], ['compte', '📋', 'Compte rendu'], ['labo', '🧬', 'Labo BTC'], ['btc', '₿', 'BTC fictif en direct'],
+  ['§', 'Actions'], ['strategies', '🧠', 'Stratégies'], ['backtests', '⏪', 'Backtests'], ['portefeuille', '💼', 'Portefeuille actions'], ['§', ''], ['apprendre', '📚', 'Apprendre & journal']];
 let galaxie = null;
 
 // ---------------------------------------------------------------- graphique
@@ -25,6 +42,11 @@ function graphe(id, dates, series, opt = {}) {
   const X = i => i / Math.max(1, dates.length - 1) * w, Y = v => h - (v - mi + marge) / (ma - mi + 2 * marge) * h;
   let s = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:${h}px">`;
   for (let k = 1; k < 4; k++) s += `<line x1="0" x2="${w}" y1="${h * k / 4}" y2="${h * k / 4}" stroke="#1a1c28"/>`;
+  (opt.zones || []).forEach(z => {
+    const i = dates.findIndex(d => d >= z.debut), j = dates.findIndex(d => d > z.fin);
+    if (i < 0) return; const x1 = X(i), x2 = j < 0 ? w : X(j);
+    s += `<rect x="${x1}" y="0" width="${x2 - x1}" height="${h}" fill="${z.couleur}"/>`;
+  });
   if (opt.coupure) {
     const i = dates.findIndex(d => d >= opt.coupure);
     if (i > 0) { const x = X(i); s += `<rect x="${x}" y="0" width="${w - x}" height="${h}" fill="#4fc3f70d"/><line x1="${x}" x2="${x}" y1="0" y2="${h}" stroke="#4fc3f766" stroke-dasharray="4 4"/>`; }
@@ -38,6 +60,7 @@ function graphe(id, dates, series, opt = {}) {
   GRAPHES[id] = { dates, series, X, w, format: opt.format || (v => v.toFixed(2)) };
   let etiquettes = '';
   if (opt.coupure) etiquettes = `<div class="ligne" style="font-size:11px;margin-top:6px"><span class="gris">ENTRAÎNEMENT · ${dates[0].slice(0, 4)} → ${String(+opt.coupure.slice(0, 4) - 1)}</span><span class="bleu">VÉRIFICATION · ${opt.coupure.slice(0, 4)} (jamais vue pendant le choix)</span></div>`;
+  else if (opt.zones) etiquettes = `<div style="font-size:11px;margin-top:6px;display:flex;gap:16px;flex-wrap:wrap"><span class="gris">${dateFr(dates[0])} → ${dateFr(dates[dates.length - 1])}</span>${opt.zones.map(z => `<span><span class="pt" style="background:${z.couleur.replace(/[0-9a-f]{2}$/i, '')}"></span>${z.nom}</span>`).join('')}</div>`;
   else etiquettes = `<div class="ligne gris" style="font-size:11px;margin-top:6px"><span>${dateFr(dates[0])}</span><span>${dateFr(dates[dates.length - 1])}</span></div>`;
   return `<div class="graphe" data-graphe="${id}">${s}<div class="bulle"></div></div>${etiquettes}`;
 }
@@ -61,6 +84,10 @@ const kpi = (l, v, p, cls = '') => `<div class="carte kpi"><div class="l">${l}</
 const badgeVerdict = s => `<span class="badge b-${s.couleur}">${esc(s.verdict)}</span>`;
 const pointFam = f => `<span class="pt" style="background:${(FAM[f] || {}).couleur || '#FFB347'}"></span>`;
 function fluxActivite(n) {
+  const tous = D.activite.map(a => ({ ...a, cle: a.date + 'T23:59' })).concat(B ? B.activite.map(a => ({ famille: 'Labo BTC', texte: a.texte, detail: a.detail, date: a.t, cle: a.t })) : [])
+    .sort((a, b) => b.cle.localeCompare(a.cle));
+  if (!tous.length) return '<div class="vide">Rien pour l\'instant.</div>';
+  return '<div class="flux">' + tous.slice(0, n).map(a => `<div class="ev">${pointFam(a.famille)}<div>${esc(a.texte)}<small>${a.date.length > 10 ? heureFr(a.date) : dateFr(a.date)}${a.detail ? ' · ' + esc(a.detail.length > 140 ? a.detail.slice(0, 140) + '…' : a.detail) : ''}</small></div></div>`).join('') + '</div>';
   if (!D.activite.length) return '<div class="vide">Rien pour l\'instant.</div>';
   return '<div class="flux">' + D.activite.slice(0, n).map(a => `<div class="ev">${pointFam(a.famille)}<div>${esc(a.texte)}<small>${dateFr(a.date)}${a.detail ? ' · ' + esc(a.detail) : ''}</small></div></div>`).join('') + '</div>';
 }
@@ -81,12 +108,14 @@ PAGES.accueil = () => {
     <h1 style="font-size:34px">${salut}, Lou.</h1>
     <p class="sous">Prix du ${dateFr(D.rapport_donnees.fin)} · ${esc(explic.sortie)}</p>
     <div class="grille" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
-     ${kpi('Capital fictif', eur0(P.valeur), `<span class="${couleurSigne(P.gain_pct)}">${pct(P.gain_pct)} depuis le ${dateFr(P.debut)}</span>`)}
-     ${kpi('Référence (acheter et garder)', pct(perfRef), P.gain_pct >= perfRef ? `<span class="vert">Le bot fait mieux de ${pct(P.gain_pct - perfRef, false).replace(' %', ' pt')}</span>` : `<span class="rouge">Le bot fait moins bien de ${pct(perfRef - P.gain_pct, false).replace(' %', ' pt')}</span>`)}
+     ${kpi('Actions fictives', eur0(P.valeur), `<span class="${couleurSigne(P.gain_pct)}">${pct(P.gain_pct)} depuis le ${dateFr(P.debut)}</span>`)}
+     ${kpi('Actions : référence', pct(perfRef), P.gain_pct >= perfRef ? `<span class="vert">Le bot fait mieux de ${pct(P.gain_pct - perfRef, false).replace(' %', ' pt')}</span>` : `<span class="rouge">Le bot fait moins bien de ${pct(perfRef - P.gain_pct, false).replace(' %', ' pt')}</span>`)}
+     ${B ? kpi('BTC fictif (en direct)', usd(B.portefeuille.valeur), `<span class="${couleurSigne(B.portefeuille.valeur - 10000)}">${pct(B.portefeuille.valeur / 10000 - 1)}</span> <span class="gris">· BTC seul : ${pct(B.portefeuille.reference / 10000 - 1)}</span>`) : ''}
+     ${B ? kpi('Labo BTC', B.compteurs.generations.toLocaleString('fr-FR') + ' gén.', `<span class="gris">${B.compteurs.testees.toLocaleString('fr-FR')} stratégies essayées</span>`) : ''}
      ${kpi('Agents actifs', `${actifs} / ${D.agents.length}`, `<span class="gris">${D.agents.length - actifs} à construire</span>`)}
-     ${kpi('Pire chute', pct(pireChute), `<span class="gris">Arrêt automatique à ${pct(D.reglages.limite_perte)}</span>`, pireChute < 0 ? 'rouge' : '')}
+     ${kpi('Pire chute (actions)', pct(pireChute), `<span class="gris">Arrêt automatique à ${pct(D.reglages.limite_perte)}</span>`, pireChute < 0 ? 'rouge' : '')}
     </div>
-    <div class="carte"><div class="ligne"><h3>Dernières actions des agents</h3><a class="gris" style="font-size:12px" href="#portefeuille">tout voir →</a></div>${fluxActivite(6)}</div>
+    <div class="carte"><div class="ligne"><h3>Dernières actions des agents</h3><a class="gris" style="font-size:12px" href="#compte">compte rendu →</a></div>${fluxActivite(6)}</div>
     <p class="gris" style="font-size:12px;margin-top:14px">🖱️ Glisse pour faire tourner la galaxie, molette pour zoomer, clic sur un point pour l'ouvrir.</p>
    </div>
   </div>
@@ -110,8 +139,12 @@ function lancerGalaxie() {
     liens.push(['a:Collecteur de prix', 'u:' + u.symbole]);
     ['Agent tendance', 'Agent rebond', 'Agent cassure'].forEach(a => liens.push(['a:' + a, 'u:' + u.symbole]));
   });
+  if (B) {
+    B.temple.forEach(h => { noeuds.push({ id: 'b:' + h.id, groupe: 'temple', label: h.nom, detail: 'Validation : Sharpe ' + (h.stats.validation ? h.stats.validation.sharpe : '—'), taille: B.champion && h.id === B.champion.id ? 5 : 2.6, lien: '#labo' }); liens.push(['a:Éleveur', 'b:' + h.id]) });
+    if (B.champion) liens.push(['b:' + B.champion.id, 'cerveau', true]);
+  }
   const groupes = D.familles.map(f => ({ cle: f.nom, nom: 'Agents · ' + f.nom, couleur: f.couleur, unite: 'agents' }))
-    .concat([{ cle: 'strat', nom: 'Stratégies', couleur: '#F06292', unite: 'testées' }, { cle: 'actions', nom: 'Actions suivies', couleur: '#ECEFF1', unite: 'actions' }]);
+    .concat([{ cle: 'strat', nom: 'Stratégies', couleur: '#F06292', unite: 'testées' }, { cle: 'actions', nom: 'Actions suivies', couleur: '#ECEFF1', unite: 'actions' }, { cle: 'temple', nom: 'Temple BTC', couleur: '#FF9F43', unite: 'stratégies' }]);
   galaxie = creerGalaxie($('#galaxie'), { groupes, noeuds, liens, decalageX: 380, onClic: n => location.hash = n.lien });
   $('#g-plus').onclick = () => galaxie.zoom(1.25); $('#g-moins').onclick = () => galaxie.zoom(.8);
   $('#g-reset').onclick = () => galaxie.reset(); $('#g-pause').onclick = e => { galaxie.pause(); e.target.textContent = e.target.textContent === '▶' ? '❚❚' : '▶' };
@@ -258,14 +291,91 @@ PAGES.apprendre = () => {
    </div></div></div>`;
 };
 
+// ---------------------------------------------------------------- BTC
+const ZONES = () => [
+  { debut: B.periodes.entrainement[0], fin: B.periodes.entrainement[1].slice(0, 10), couleur: '#ffffff08', nom: 'Entraînement (janv.-août 2024)' },
+  { debut: B.periodes.validation[0], fin: B.periodes.validation[1].slice(0, 10), couleur: '#4fc3f714', nom: 'Validation (sept.-déc. 2024)' },
+  { debut: B.periodes.examen[0], fin: B.periodes.examen[1].slice(0, 10), couleur: '#ffb34712', nom: 'Examen final 2025 (jamais vu)' },
+];
+const pasEncore = () => '<div class="contenu"><h1>₿ Labo BTC</h1><div class="info">Le Labo BTC n\'a pas encore tourné. Le premier passage arrive dans moins d\'une heure.</div></div>';
+const ligneStats = (nom, st, ref, cls = '') => !st ? '' : `<tr><td class="${cls}">${nom}</td><td class="${couleurSigne(st.rendement)}"><b>${pct(st.rendement)}</b></td><td class="gris">${ref ? pct(ref.rendement) : '—'}</td><td>${num(st.sharpe)}</td><td class="gris">${ref ? num(ref.sharpe) : '—'}</td><td class="rouge">${pct(st.pire_chute)}</td><td>${st.trades}</td><td>${Math.round(st.exposition * 100)} %</td></tr>`;
+const tableStats = (stats, bh) => `<table><tr><th>Période</th><th>Rendement</th><th>BTC seul</th><th>Sharpe</th><th>BTC seul</th><th>Pire chute</th><th>Allers-retours</th><th>Investi</th></tr>
+  ${ligneStats('Entraînement · janv.-août 2024', stats.entrainement, bh.entrainement)}${ligneStats('Validation · sept.-déc. 2024', stats.validation, bh.validation, 'bleu')}${ligneStats('Examen final · 2025', stats.examen, bh.examen, 'or')}${ligneStats('2026 (en cours)', stats.recent, bh.recent, 'gris')}</table>`;
+
+PAGES.compte = () => {
+  if (!B) return pasEncore();
+  const R = B.rapport, ch = B.champion;
+  const bloc = (titre, couleur, items, vide) => `<div class="carte" style="border-top:3px solid ${couleur}"><h3>${titre}</h3>${items.length ? items.map(i => `<div style="padding:9px 0;border-bottom:1px solid #1a1c28">${i.nom ? `<b>${esc(i.nom)}</b><br>` : ''}<span style="color:#b8bac6;line-height:1.5">${esc(i.texte || i)}</span></div>`).join('') : `<div class="vide">${vide}</div>`}</div>`;
+  return `<div class="contenu"><h1>📋 Compte rendu du Labo BTC</h1>
+  <p class="sous">Écrit automatiquement à chaque passage du Labo (toutes les heures). Dernière mise à jour : ${heureFr(B.genere_le)}. ${B.compteurs.passages} passage(s) depuis le début.</p>
+  <div class="grille" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+   ${kpi('Stratégies essayées', B.compteurs.testees.toLocaleString('fr-FR'), `<span class="gris">${B.compteurs.generations.toLocaleString('fr-FR')} générations</span>`)}
+   ${ch ? kpi('Champion · validation', pct(ch.stats.validation.rendement), `<span class="gris">BTC seul : ${pct(B.buy_hold.validation.rendement)}</span>`, couleurSigne(ch.stats.validation.rendement)) : ''}
+   ${ch && ch.stats.examen ? kpi('Champion · examen 2025', pct(ch.stats.examen.rendement), `<span class="gris">BTC seul : ${pct(B.buy_hold.examen.rendement)}</span>`, couleurSigne(ch.stats.examen.rendement)) : ''}
+   ${kpi('BTC fictif en direct', usd(B.portefeuille.valeur), `<span class="${couleurSigne(B.portefeuille.valeur - 10000)}">${pct(B.portefeuille.valeur / 10000 - 1)}</span> <span class="gris">depuis le ${dateFr(B.portefeuille.debut)}</span>`)}
+  </div>
+  <div class="carte" style="margin-bottom:14px"><h3>En résumé</h3>${R.resume.map(r => `<p style="margin:6px 0;line-height:1.5">${esc(r)}</p>`).join('')}</div>
+  <div class="grille" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:14px;align-items:start">
+   ${bloc('🏆 Ce qui marche très bien', '#7bd88f', R.tres_bien, 'Rien encore ne gagne partout, y compris à l\'examen 2025. C\'est normal au début.')}
+   ${bloc('👍 Ce qui marche', '#4fc3f7', R.marche, 'Pas encore de stratégie qui gagne en entraînement et en validation.')}
+   ${bloc('🔧 À améliorer', '#ffb347', R.ameliorer.map(t => ({ texte: t })), 'Rien à signaler.')}
+  </div>
+  <div class="carte" style="margin-bottom:14px"><h3>Quelles familles de stratégies marchent sur BTC 2024 ?</h3><table><tr><th>Famille</th><th>Idée</th><th>Au temple</th><th>Note moyenne en validation</th><th>Meilleure</th></tr>
+   ${R.familles.map(f => `<tr><td><b>${esc(f.nom)}</b></td><td class="gris" style="font-size:12px">${esc(f.idee)}</td><td>${f.nb}</td><td>${f.val_moyenne == null ? '—' : `<div style="display:flex;align-items:center;gap:8px"><div class="barre" style="width:120px"><i style="width:${Math.max(3, Math.min(100, (f.val_moyenne + 1) / 4 * 100))}%;background:${f.val_moyenne > 0 ? '#7bd88f' : '#ff7a7a'}"></i></div>${num(f.val_moyenne)}</div>`}</td><td style="font-size:12px">${esc(f.meilleur || '—')}</td></tr>`).join('')}</table></div>
+  <div class="avert">⚠️ « Très bien » regarde aussi l'examen 2025 pour faire le bilan, mais l'examen ne sert <b>jamais</b> à choisir le champion. Même une stratégie « très bien » peut perdre demain : 2024 et 2025 ont été deux années de forte hausse du BTC.</div>
+  </div>`;
+};
+
+PAGES.labo = () => {
+  if (!B) return pasEncore();
+  const ch = B.champion, pr = B.progression;
+  const rob = ch && ch.robustesse;
+  return `<div class="contenu"><h1>🧬 Labo BTC</h1>
+  <p class="sous">Toutes les heures, le Labo fait tourner des générations : il garde les meilleures stratégies, les mélange, les modifie un peu, ajoute quelques inconnues, et recommence. Il ne voit que l'entraînement. Le Juge choisit le champion sur la validation.</p>
+  ${pr.length > 1 ? `<div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Progression de l'entraînement</h3><div>${legende([['#7bd88f', 'Meilleure note à l\'entraînement'], ['#4fc3f7', 'Note du champion en validation']])}</div></div>
+   ${graphe('prog', pr.map(p => p.t), [{ nom: 'Entraînement', valeurs: pr.map(p => p.meilleur_entrainement ?? 0), couleur: '#7bd88f' }, { nom: 'Champion (validation)', valeurs: pr.map(p => p.champion_validation ?? 0), couleur: '#4fc3f7' }], { h: 160, format: num })}
+   <p class="gris" style="font-size:12px">Si la courbe verte monte et que la bleue ne suit pas, le Labo apprend 2024 par cœur : c'est le surapprentissage.</p></div>` : ''}
+  ${ch ? `<div class="carte" style="margin-bottom:14px"><div class="ligne" style="align-items:flex-start"><div><h3>🏆 Champion actuel</h3><div style="font-size:20px;font-weight:600">${esc(ch.nom)}</div><p class="gris" style="line-height:1.5;margin:6px 0 12px">${esc(ch.explication)}</p></div>
+    ${rob && rob.ratio != null ? `<div class="carte" style="width:260px;flex-shrink:0"><div class="gris" style="font-size:12px">Robustesse</div><div style="font-size:24px;font-weight:600" class="${rob.ratio >= .8 ? 'vert' : rob.ratio >= .5 ? 'or' : 'rouge'}">${Math.round(rob.ratio * 100)} %</div><div class="gris" style="font-size:12px">de sa note quand on bouge ses réglages de 15 %</div></div>` : ''}</div>
+    ${graphe('champ', ch.courbe.dates, [{ nom: 'BTC seul', valeurs: ch.courbe.reference, couleur: '#4fc3f7', epaisseur: 1.5, pointille: true }, { nom: 'Champion', valeurs: ch.courbe.strategie, couleur: '#ffb347', remplir: true }], { zones: ZONES(), format: x => 'x' + x.toFixed(2) })}
+    <div style="margin-top:12px">${tableStats(ch.stats, B.buy_hold)}</div></div>` : ''}
+  <div class="carte"><h3>Temple de la renommée · les meilleures à l'entraînement</h3><table><tr><th>#</th><th>Stratégie</th><th>Famille</th><th>Entraînement</th><th class="bleu">Validation</th><th class="or">Examen 2025</th><th>Sharpe valid.</th><th>Allers-retours</th></tr>
+   ${B.temple.map((h, i) => `<tr><td class="gris">${i + 1}</td><td>${ch && h.id === ch.id ? '🏆 ' : ''}<b>${esc(h.nom)}</b></td><td class="gris">${esc(B.familles[h.famille].nom)}</td>
+    <td class="${couleurSigne(h.stats.entrainement.rendement)}">${pct(h.stats.entrainement.rendement)}</td><td class="${couleurSigne(h.stats.validation.rendement)}">${pct(h.stats.validation.rendement)}</td>
+    <td class="${h.stats.examen ? couleurSigne(h.stats.examen.rendement) : 'gris'}">${h.stats.examen ? pct(h.stats.examen.rendement) : '—'}</td><td>${num(h.stats.validation.sharpe)}</td><td>${h.stats.entrainement.trades}</td></tr>`).join('')}
+   <tr><td></td><td class="gris">Référence : garder du BTC</td><td></td><td class="gris">${pct(B.buy_hold.entrainement.rendement)}</td><td class="gris">${pct(B.buy_hold.validation.rendement)}</td><td class="gris">${pct(B.buy_hold.examen.rendement)}</td><td class="gris">${num(B.buy_hold.validation.sharpe)}</td><td></td></tr></table></div>
+  </div>`;
+};
+
+PAGES.btc = () => {
+  if (!B) return pasEncore();
+  const pf = B.portefeuille, h = pf.historique, ch = B.champion;
+  const investi = pf.btc > 0;
+  return `<div class="contenu"><div class="ligne" style="align-items:flex-start"><div><h1>₿ BTC fictif en direct</h1>
+   <p class="sous">Le champion du Labo trade le vrai marché du BTC, toutes les heures, avec 10 000 $ qui n'existent pas. Démarré le ${dateFr(pf.debut)}.</p></div>
+   <span class="badge b-vert" style="font-size:13px;padding:6px 14px">● Argent fictif · aucun risque</span></div>
+  <div class="grille" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+   ${kpi('Prix du BTC', usd(B.prix.dernier), `<span class="${couleurSigne(B.prix.variation_24h)}">${pct(B.prix.variation_24h)} sur 24 h</span>`)}
+   ${kpi('Valeur du portefeuille', usd(pf.valeur), `<span class="${couleurSigne(pf.valeur - 10000)}">${pct(pf.valeur / 10000 - 1)}</span>`)}
+   ${kpi('Si on avait juste gardé du BTC', usd(pf.reference), `<span class="${couleurSigne(pf.reference - 10000)}">${pct(pf.reference / 10000 - 1)}</span>`)}
+   ${kpi('Position actuelle', investi ? 'En BTC' : 'En cash', `<span class="gris">${investi ? pf.btc.toFixed(5) + ' BTC' : 'Le champion attend un signal'} · frais payés ${usd(pf.frais)}</span>`, investi ? 'or' : '')}
+  </div>
+  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Valeur heure par heure</h3><div>${legende([['#ffb347', 'Champion'], ['#4fc3f7', 'BTC seul']])}</div></div>
+   ${h.length > 1 ? graphe('live', h.map(x => x.t), [{ nom: 'BTC seul', valeurs: h.map(x => x.reference), couleur: '#4fc3f7', pointille: true, epaisseur: 1.5 }, { nom: 'Champion', valeurs: h.map(x => x.valeur), couleur: '#ffb347', remplir: true }], { h: 220, format: usd }) : '<div class="vide" style="padding:50px">La courbe apparaît après le 2e passage (dans une heure).</div>'}</div>
+  ${ch ? `<div class="info" style="margin-bottom:14px"><b>Stratégie suivie :</b> ${esc(ch.nom)}. ${esc(ch.explication)} Quand le Juge élit un nouveau champion, le Trader change de stratégie à l'heure suivante.</div>` : ''}
+  <div class="carte"><h3>Ordres fictifs</h3>${pf.ordres.length ? `<table><tr><th>Quand</th><th>Ordre</th><th>Prix</th><th>Montant</th><th>Frais</th><th>Résultat</th><th>Pourquoi</th></tr>
+   ${pf.ordres.map(o => `<tr><td style="white-space:nowrap">${heureFr(o.t)}</td><td class="${o.ordre === 'ACHAT' ? 'vert' : 'rouge'}">${o.ordre}</td><td>${usd(o.prix)}</td><td>${usd(o.montant)}</td><td class="gris">${o.frais.toFixed(2)} $</td><td class="${o.resultat == null ? 'gris' : couleurSigne(o.resultat)}">${o.resultat == null ? '—' : pct(o.resultat)}</td><td class="gris" style="font-size:12px">${esc(o.raison)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucun ordre pour l\'instant : le champion attend son signal.</div>'}</div>
+  </div>`;
+};
+
 // ---------------------------------------------------------------- navigation
 function afficher() {
   const [onglet, param] = (location.hash.slice(1) || 'accueil').split('/');
   const t = PAGES[onglet] ? onglet : 'accueil';
   if (galaxie) { galaxie.arreter(); galaxie = null }
-  $('#nav').innerHTML = '<div class="logo"><i></i>Nébula</div>' + MENU.map(m => `<a href="#${m[0]}" class="${m[0] === t ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('') +
-    `<div class="bas">Mode : <b>● argent fictif</b><br>Prix du ${dateFr(D.rapport_donnees.fin)}<br>Calculé le ${new Date(D.genere_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</div>`;
-  $('#main').innerHTML = (D.mode === 'demo' ? '<div class="bandeau">MODE DÉMO · prix inventés, en attendant le premier vrai calcul</div>' : '') + PAGES[t](param);
+  $('#nav').innerHTML = '<div class="logo"><i></i>Nébula</div>' + MENU.map(m => m[0] === '§' ? `<div style="font-size:11px;color:#5c5e6e;text-transform:uppercase;letter-spacing:.6px;margin:14px 12px 4px">${m[1]}</div>` : `<a href="#${m[0]}" class="${m[0] === t ? 'on' : ''}">${m[1]} ${m[2]}</a>`).join('') +
+    `<div class="bas">Mode : <b>● argent fictif</b><br>Actions : ${dateFr(D.rapport_donnees.fin)}${B ? '<br>Labo BTC : ' + heureFr(B.genere_le) : ''}</div>`;
+  $('#main').innerHTML = (D.mode === 'demo' || (B && B.mode === 'demo') ? '<div class="bandeau">MODE DÉMO · prix inventés, en attendant le premier vrai calcul</div>' : '') + PAGES[t](param);
   if (t === 'accueil') lancerGalaxie();
   activerGraphes();
   document.querySelectorAll('[data-lien]').forEach(el => el.onclick = () => location.hash = el.dataset.lien);

@@ -4,12 +4,13 @@ Un bot de trading **en argent fictif** pour apprendre : 22 agents (dont 18 déj�
 
 > ⚠️ Aucun argent réel. Le bot n'est relié à aucun courtier et ne connaît aucun mot de passe.
 
-## Ouvrir l'app
-1. Sur cette page GitHub : bouton vert **Code** → **Download ZIP**.
-2. Décompresse le fichier.
-3. Ouvre le dossier `app`, puis double-clique sur **`index.html`**. L'app s'ouvre dans ton navigateur (pas besoin d'internet).
+## Le site
+👉 **https://lux-archive29.github.io/nebula-trading/** (mis à jour toutes les heures)
 
-Les données se mettent à jour chaque soir sur GitHub. Pour voir les nouvelles, retélécharge le ZIP.
+## Le Labo BTC (toutes les heures, `engine/btc_run.py`)
+Le Labo invente des stratégies BTC, les note sur **janvier-août 2024**, garde les meilleures, les mélange et les modifie (algorithme génétique), et recommence. Sa population est sauvegardée dans `state/btc_labo.json` : chaque passage repart de là, il s'améliore tout seul.
+
+Garde-fou anti-surapprentissage : le champion est choisi sur **septembre-décembre 2024** (validation), et passe un **examen final sur 2025** qui ne sert jamais à choisir. Le champion trade ensuite le BTC en direct, en argent fictif (10 000 $). Le compte rendu (ce qui marche très bien, ce qui marche, ce qu'il faut améliorer) est écrit à chaque passage.
 
 ## Comment ça marche
 Chaque soir de semaine à 23h30 (heure de Paris), GitHub lance le **Bot du soir** (onglet **Actions**) :
@@ -31,7 +32,8 @@ Le portefeuille fictif est sauvegardé dans `state/`. Tous les réglages (action
   pip install -r requirements.txt
   python engine/run.py          # vrais prix
   python engine/run.py --demo   # prix inventés, pour tester
+  python engine/btc_run.py --demo --budget 30   # Labo BTC, 30 s, prix inventés
   ```
 
 ## Tout arrêter
-**Actions** → **Bot du soir** → **⋯** → **Disable workflow**.
+**Actions** → **Bot du soir** ou **Labo BTC** → **⋯** → **Disable workflow**.
