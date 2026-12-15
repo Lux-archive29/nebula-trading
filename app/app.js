@@ -349,18 +349,36 @@ PAGES.labo = () => {
   </div>`;
 };
 
+function carteConseil(K, E) {
+  if (!K) return '';
+  const bot = E.bots.find(b => b.type === 'conseil');
+  const rd = s => s ? `<span class="${couleurSigne(s.rendement)}">${pct(s.rendement)}</span> <span class="gris" style="font-size:11px">chute ${pct(s.pire_chute)}</span>` : '—';
+  const ligneDe = k => K.lignes.find(l => l.cle === k) || {};
+  return `<div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>🧑‍🏫 Le conseil des agents (méthodes d'ex-traders)</h3><a class="bleu" style="font-size:12px" href="https://claude.ai/artifact/6wAB7uSyhzV7X9XYc4rU3G" target="_blank" rel="noopener">la recherche ↗</a></div>
+   <p class="gris" style="margin-top:0;line-height:1.5">Les grands traders gagnaient surtout grâce à leurs règles de défense, que la fatigue et le stress leur faisaient oublier. Le champion ne se fatigue jamais : six agents lui appliquent ces règles à chaque heure. <b>Le champion propose, les agents disposent</b> : droit d'entrer, taille, sortie. Leurs réglages sont ceux des pros, figés (on ne les règle pas sur le passé).</p>
+   <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-bottom:14px">${Object.entries(K.agents).map(([k, a]) => { const l = ligneDe(k); return `<div class="carte" style="background:#0d0e15"><div class="ligne"><b>${esc(a.nom)}</b>${l.verdict_2024 === 'activé' ? '<span class="badge b-vert">activé (2024)</span>' : '<span class="badge b-gris">pas activé</span>'}</div>
+     <div class="gris" style="font-size:12px;margin:4px 0">${esc(a.type)} · inspiré de ${esc(a.inspire)}</div><p style="font-size:13px;line-height:1.5;margin:6px 0">${esc(a.regle)}</p>
+     <div class="gris" style="font-size:12px">Hors échantillon (2025-26) : ${l.confirme_hors == null ? '—' : l.confirme_hors ? '<span class="vert">améliore le champion</span>' : '<span class="rouge">n\'améliore pas</span>'} · t = ${l.t_hors == null ? '—' : num(l.t_hors)} (preuve à ${num(K.barre_t)})</div></div>`; }).join('')}</div>
+   <h4 style="margin:6px 0">Banc d'essai : le champion avec et sans chaque agent (BTC + ETH, frais compris)</h4>
+   <div style="overflow-x:auto"><table style="font-size:13px"><tr><th>Version</th><th>2024 (choix)</th><th>Examen 2025</th><th>2026</th><th>Témoin hasard 2025 avec cet agent</th><th>Décision sur 2024</th></tr>
+   ${K.lignes.map(l => `<tr><td><b>${esc(l.nom)}</b></td><td>${rd(l.stats.validation)}</td><td>${rd(l.stats.examen)}</td><td>${rd(l.stats.recent)}</td><td>${rd(l.hasard.examen)} <span class="gris" style="font-size:11px">(seul ${pct(l.hasard_seul.examen.rendement)})</span></td><td>${l.verdict_2024 === 'activé' ? '<span class="vert">activé</span>' : l.verdict_2024 === 'pas activé' ? '<span class="gris">pas activé</span>' : '<span class="gris">' + esc(l.verdict_2024) + '</span>'}</td></tr>`).join('')}</table></div>
+   <p class="gris" style="font-size:12px">Règle : un agent de défense est activé s'il réduit nettement la chute en 2024 sans abîmer le Sharpe ; un agent de sélection, s'il améliore le Sharpe 2024. L'examen 2025 et 2026 dit ensuite la vérité. S'il améliore aussi le témoin au hasard, c'est un vrai outil de gestion du risque, utile pour n'importe quelle stratégie.</p>
+   ${bot ? `<h4 style="margin:14px 0 6px">Dernières décisions du conseil (bot « ${esc(bot.nom)} », en direct)</h4>${bot.decisions && bot.decisions.length ? `<table style="font-size:12px"><tr><th>Quand</th><th>Décision</th><th>Pourquoi</th></tr>${bot.decisions.map(d => `<tr><td style="white-space:nowrap">${heureFr(d.t)}</td><td class="${d.quoi === 'entrée' ? 'vert' : d.quoi === 'veto' ? 'rouge' : 'or'}">${esc(d.quoi)}</td><td>${esc(d.raison)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucune décision sur les 30 derniers jours : le champion n\'a rien proposé.</div>'}` : ''}
+  </div>`;
+}
+
 PAGES.btc = () => {
   if (!B) return pasEncore();
   const E = B.ecurie;
   if (!E) return '<div class="contenu"><h1>🏁 Écurie en direct</h1><div class="info">L\'écurie démarre au prochain passage du Labo (dans moins d\'une heure).</div></div>';
   const R = E.regles, S = E.signal, C = B.contexte || {};
   const COUL = ['#ffb347', '#b388ff', '#7bd88f', '#ff7aa8', '#4dd0e1', '#ffd54f', '#a1887f', '#90a4ae'];
-  const couleur = (b, i) => b.type === 'garder' ? '#4fc3f7' : b.type === 'hasard' ? '#8a8c9c' : COUL[i % COUL.length];
+  const couleur = (b, i) => b.type === 'garder' ? '#4fc3f7' : b.type === 'hasard' ? '#8a8c9c' : b.type === 'conseil' ? '#ffffff' : COUL[i % COUL.length];
   const sensTxt = s => s > 0 ? '<span class="vert">Acheté</span>' : s < 0 ? '<span class="rouge">Parie à la baisse</span>' : '<span class="gris">En attente</span>';
   const niv = p => `<span class="badge ${['', 'b-gris', 'b-bleu', 'b-vert', 'b-vert'][p.niveau]}" title="${esc(p.niveau_nom)}">Niveau ${p.niveau}</span>`;
   const ref = E.bots.find(b => b.type === 'garder') || E.bots[0];
   const dates = ref.courbe.map(x => x[0]);
-  const series = E.bots.map((b, i) => { const m = Object.fromEntries(b.courbe); let last = 10000; return { nom: b.nom, couleur: couleur(b, i), epaisseur: b.type === 'strategie' ? 2 : 1.3, pointille: b.type !== 'strategie', valeurs: dates.map(d => (last = m[d] ?? last)) }; });
+  const series = E.bots.map((b, i) => { const m = Object.fromEntries(b.courbe); let last = 10000; return { nom: b.nom, couleur: couleur(b, i), epaisseur: b.type === 'strategie' || b.type === 'conseil' ? 2 : 1.3, pointille: b.type === 'garder' || b.type === 'hasard', valeurs: dates.map(d => (last = m[d] ?? last)) }; });
   const ordreCls = S.ordre === 'ACHAT' ? 'vert' : S.ordre === 'ATTENTE' ? 'or' : 'rouge';
   return `<div class="contenu"><div class="ligne" style="align-items:flex-start"><div><h1>🏁 Écurie en direct</h1>
    <p class="sous">Plusieurs bots tradent le vrai cours du BTC toutes les heures, chacun avec ${usd(R.capital)} fictifs. Chacun doit <b>prouver</b> son avantage, trade après trade, contre deux témoins : « Garder » et « Hasard ».</p></div>
@@ -373,7 +391,7 @@ PAGES.btc = () => {
    ${C.fg ? kpi('Peur ou euphorie (crypto)', `${C.fg.valeur} / 100`, `<span class="gris">${esc(C.fg.mot)} · Fear & Greed du ${dateFr(C.fg.date)}</span>`, C.fg.valeur < 45 ? 'rouge' : C.fg.valeur > 55 ? 'vert' : '') : kpi('Peur ou euphorie (crypto)', '—', '<span class="gris">source indisponible</span>')}
    ${C.tension ? kpi('Tension dans l\'actualité mondiale', num(C.tension.valeur), `<span class="gris">${esc(C.tension.mot)} · guerre, sanctions, droits de douane (GDELT, ${dateFr(C.tension.date)})</span>`, C.tension.valeur > 1 ? 'rouge' : '') : kpi('Tension dans l\'actualité mondiale', '—', '<span class="gris">source indisponible</span>')}
   </div>
-  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Valeur de chaque bot</h3><div>${legende(E.bots.map((b, i) => [couleur(b, i), b.type === 'strategie' ? b.nom.split(' · ')[0] : b.nom]))}</div></div>
+  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Valeur de chaque bot</h3><div>${legende(E.bots.map((b, i) => [couleur(b, i), b.type === 'strategie' ? b.nom.split(' · ')[0] : b.type === 'conseil' ? '+ conseil des agents' : b.nom]))}</div></div>
    ${dates.length > 1 ? graphe('ecurie', dates, series, { h: 240, format: usd }) : '<div class="vide" style="padding:50px">Les courbes apparaissent après le 2e passage (dans une heure).</div>'}</div>
   <div class="carte" style="margin-bottom:14px"><h3>📒 Carnet de preuves</h3>
    <p class="gris" style="margin-top:0;line-height:1.5">On ne juge pas un bot à son taux de réussite, mais à son <b>gain moyen par trade après frais</b> et à sa statistique <b>t</b> (au-dessus de 3 = le hasard n'explique plus le résultat). La mise ne monte qu'avec le niveau de preuve.</p>
@@ -384,10 +402,11 @@ PAGES.btc = () => {
     <td class="${couleurSigne(p.gain_moyen)}">${p.n ? pct(p.gain_moyen) : '—'}</td><td>${p.n > 1 ? num(p.t) : '—'}</td>
     <td class="gris">${b.type === 'garder' ? '—' : p.trades_necessaires ? p.trades_necessaires.toLocaleString('fr-FR') : p.n >= 2 ? 'aucun avantage visible' : 'pas encore de trade'}</td>
     <td class="gris">${p.n ? Math.round(p.reussite_prudente * 100) + ' %' : '—'}</td><td class="${couleurSigne(p.clv24 || 0)}">${p.clv24 == null ? '—' : pct(p.clv24)}</td>
-    <td>${b.type === 'strategie' ? niv(p) : '<span class="gris">témoin</span>'}</td><td>${b.type === 'garder' ? '100 %' : Math.round(p.mise * 100) + ' %'}</td>
+    <td>${b.type === 'strategie' || b.type === 'conseil' ? niv(p) : '<span class="gris">témoin</span>'}</td><td>${b.type === 'garder' ? '100 %' : b.type === 'conseil' ? '<span title="taille fixée par le Gardien du risque">1 % de risque</span>' : Math.round(p.mise * 100) + ' %'}</td>
     <td class="rouge" title="${mc ? esc('Monte-Carlo sur ' + mc.base + ' : 1 fois sur 20, la chute dépasse ce chiffre sur ' + mc.trades + ' trades') : ''}">${mc ? pct(mc.pire_chute_1_sur_20) : '—'}</td></tr>`; }).join('')}</table></div>
    <p class="gris" style="font-size:12px;margin-bottom:0">Niveaux : 1 = taux de réussite seulement · 2 = profit après au moins 10 trades · 3 = avantage prouvé (t > 3 sur au moins 30 trades) · 4 = niveau 3 + bat les deux témoins + valeur à 24 h positive. « Réussite prudente » : le taux de réussite ramené vers 50 % tant qu'il y a peu de trades. « Valeur à 24 h » : en moyenne, de combien le prix est allé dans le bon sens 24 h après l'entrée.</p></div>
-  <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(440px,1fr));margin-bottom:14px">${E.bots.map((b, i) => `<div class="carte"><div class="ligne"><b><span class="pt" style="background:${couleur(b, i)}"></span>${esc(b.nom)}</b>${b.type === 'strategie' ? niv(b.preuves) : '<span class="badge b-gris">témoin</span>'}</div>
+  ${carteConseil(B.conseil, E)}
+  <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(440px,1fr));margin-bottom:14px">${E.bots.map((b, i) => `<div class="carte"><div class="ligne"><b><span class="pt" style="background:${couleur(b, i)}"></span>${esc(b.nom)}</b>${b.type === 'strategie' || b.type === 'conseil' ? niv(b.preuves) : '<span class="badge b-gris">témoin</span>'}</div>
     <p style="font-size:13px;line-height:1.5;color:#b8bac6">${esc(b.explication)}</p>
     <p class="gris" style="font-size:12px">${b.origine ? esc(b.origine) + ' · ' : ''}dans l'écurie depuis le ${dateFr(b.debut)} · ${sensTxt(b.sens)}${b.position.depuis ? ' depuis le ' + heureFr(b.position.depuis) + ' à ' + usd(b.position.prix_entree) : ''}</p>
     ${b.monte_carlo ? `<p class="gris" style="font-size:12px">Monte-Carlo (${esc(b.monte_carlo.base)}, mise ${Math.round(b.monte_carlo.mise * 100)} %, ${b.monte_carlo.trades} trades) : scénario médian <span class="${couleurSigne(b.monte_carlo.median)}">${pct(b.monte_carlo.median)}</span>, 1 fois sur 20 pire que <span class="rouge">${pct(b.monte_carlo.p5)}</span>, chance de finir en perte ${Math.round(b.monte_carlo.chance_perte * 100)} %.</p>` : ''}

@@ -17,6 +17,7 @@ import random
 import numpy as np
 import pandas as pd
 
+import agents
 import btc_labo as labo
 
 CAPITAL = 10_000.0
@@ -76,8 +77,19 @@ def preparer(ec, etat, maintenant):
             elif nb_strat >= MAX_BOTS_STRATEGIE:
                 journal.append(f"Nouveau champion « {ch['nom']} » en attente : l'écurie est pleine.")
             else:
-                ec["bots"].insert(nb_strat, _bot_de(ch, maintenant, "nouveau champion du Labo"))
+                pos = next((k for k, b in enumerate(ec["bots"]) if b["type"] in ("garder", "hasard")), len(ec["bots"]))
+                ec["bots"].insert(pos, _bot_de(ch, maintenant, "nouveau champion du Labo"))
                 journal.append(f"« {ch['nom']} » entre dans l'écurie (nouveau champion du Labo).")
+    # le champion du Labo a toujours un « jumeau » entouré du conseil des agents
+    ch = etat.get("champion_info")
+    if ch and "s_" + ch["id"] in {b["id"] for b in ec["bots"]} and "c_" + ch["id"] not in {b["id"] for b in ec["bots"]}:
+        actifs = list(etat.get("agents_actifs") or agents.TOUS)
+        bot = _nouveau_bot("c_" + ch["id"], ch["nom"].split(" · ")[0] + " + conseil des agents", "conseil", maintenant,
+                           labo.corriger(dict(ch["genome"])), "le champion, entouré des agents : " + ", ".join(agents.AGENTS[a]["nom"] for a in actifs))
+        bot["agents"] = actifs
+        i = next(k for k, b in enumerate(ec["bots"]) if b["id"] == "s_" + ch["id"])
+        ec["bots"].insert(i + 1, bot)
+        journal.append(f"« {bot['nom']} » entre dans l'écurie : le champion et son conseil d'agents ({', '.join(agents.AGENTS[a]['nom'] for a in actifs)}).")
     return ec, journal
 
 
@@ -189,7 +201,14 @@ def avancer(ec, c, maintenant):
         if not len(heures):
             continue
         voulu = None
-        if bot["type"] == "strategie":
+        if bot["type"] == "conseil":
+            if bot["genome"]["famille"] not in labo.FAMILLES:
+                bot["statut"] = "technique retirée"
+            else:
+                dec = []
+                voulu = agents.simuler(labo.positions(bot["genome"], fen), fen, bot.get("agents") or agents.TOUS, dec)
+                bot["decisions"] = [x for x in dec if x["i"] >= len(fen) - 24 * 30][-40:]
+        elif bot["type"] == "strategie":
             if bot["genome"]["famille"] not in labo.FAMILLES:
                 bot["statut"] = "technique retirée"
             else:
@@ -205,6 +224,8 @@ def avancer(ec, c, maintenant):
                     v = 1
                 elif bot["type"] == "hasard":
                     v = _voulu_hasard(bot, t)
+                elif bot["type"] == "conseil":
+                    v = int(np.sign(voulu[h]))
                 else:
                     v = int(voulu[h])
                 if bot["type"] != "garder" and bot["historique"] and _valeur(bot, prix) / CAPITAL - 1 <= COUPE_CIRCUIT:
@@ -217,8 +238,11 @@ def avancer(ec, c, maintenant):
                         _fermer(ec, bot, t, prix, "le bot change de position" if bot["type"] != "strategie" else
                                 ("signal de sortie, stop ou objectif" if v == 0 else "signal inverse"))
                     if v:
-                        mise = 1.0 if bot["type"] == "garder" else preuves(bot)["mise"]
+                        mise = (1.0 if bot["type"] == "garder" else abs(float(voulu[h])) if bot["type"] == "conseil"
+                                else preuves(bot)["mise"])
                         raison = ("Témoin : achète au début et garde." if bot["type"] == "garder" else
+                                  next((x["raison"] for x in reversed(bot.get("decisions", [])) if x["quoi"] == "entrée"), "Le conseil des agents accepte le signal du champion.")
+                                  if bot["type"] == "conseil" else
                                   "Témoin : pile ou face." if bot["type"] == "hasard" else labo.expliquer(bot["genome"]))
                         _ouvrir(ec, bot, t, prix, v, mise, raison)
             bot["historique"].append({"t": t[:16], "valeur": round(_valeur(bot, prix), 2)})
@@ -249,7 +273,7 @@ def signal_ecosysteme(ec, stats):
     poids = tot = 0.0
     votes = []
     for b in ec["bots"]:
-        if b["type"] != "strategie" or b["statut"] != "actif":
+        if b["type"] not in ("strategie", "conseil") or b["statut"] != "actif":
             continue
         w = stats[b["id"]]["niveau"]
         poids += w * b["sens"]
@@ -257,7 +281,7 @@ def signal_ecosysteme(ec, stats):
         votes.append({"bot": b["nom"], "sens": b["sens"], "poids": w})
     score = poids / tot if tot else 0.0
     ordre = "ACHAT" if score > 0.3 else "VENTE À DÉCOUVERT" if score < -0.3 else "ATTENTE"
-    preuve = max((stats[b["id"]]["niveau"] for b in ec["bots"] if b["type"] == "strategie"), default=1)
+    preuve = max((stats[b["id"]]["niveau"] for b in ec["bots"] if b["type"] in ("strategie", "conseil")), default=1)
     return {"ordre": ordre, "score": round(score, 2), "votes": votes, "preuve_max": preuve,
             "avertissement": None if preuve >= 3 else "Aucun bot n'a encore prouvé d'avantage : ce signal est indicatif, pas une recommandation."}
 
@@ -274,10 +298,10 @@ def sortie_site(ec, c, maintenant, nb_tests):
     for b in ec["bots"]:
         st = stats[b["id"]]
         mc = None
-        if b["type"] == "strategie" and b["genome"]["famille"] in labo.FAMILLES:
+        if b["type"] in ("strategie", "conseil") and b["genome"]["famille"] in labo.FAMILLES:
             vivants = [t["resultat"] for t in b["trades"] if t.get("t_sortie")]
             base = vivants if len(vivants) >= 10 else _trades_backtest(b["genome"], c)
-            mc = monte_carlo(base, st["mise"])
+            mc = monte_carlo(base, st["mise"] if b["type"] == "strategie" else 0.17)
             if mc:
                 mc["base"] = "trades en direct" if len(vivants) >= 10 else "trades 2025-2026 (jamais vus à l'entraînement)"
         h = b.get("jours", []) + b["historique"]
@@ -287,10 +311,12 @@ def sortie_site(ec, c, maintenant, nb_tests):
                      "position": {"sens": b["sens"], "prix_entree": b["prix_entree"], "depuis": b["t_entree"],
                                   "mise": round(b["mise_entree"], 2),
                                   "latent": round(b["sens"] * (prix / b["prix_entree"] - 1), 4) if b["sens"] else None},
-                     "explication": labo.expliquer(b["genome"]) if b["genome"] and b["genome"]["famille"] in labo.FAMILLES else
+                     "explication": ("Le champion propose : " + labo.expliquer(b["genome"]) + " Les agents décident s'il en a le droit, la taille (1 % de risque par trade) et la sortie."
+                                     if b["type"] == "conseil" and b["genome"]["famille"] in labo.FAMILLES else
+                                     labo.expliquer(b["genome"])) if b["genome"] and b["genome"]["famille"] in labo.FAMILLES else
                      ("Achète au début et ne bouge plus. Sert de référence." if b["type"] == "garder" else
                       "Choisit au hasard (pile ou face) d'acheter, de parier à la baisse ou d'attendre, en moyenne tous les 3 jours. Sert de témoin." if b["type"] == "hasard" else ""),
-                     "preuves": st, "monte_carlo": mc, "trades": b["trades"][-30:][::-1], "nb_trades_total": len(b["trades"]),
+                     "preuves": st, "monte_carlo": mc, "agents": b.get("agents"), "decisions": (b.get("decisions") or [])[::-1][:15], "trades": b["trades"][-30:][::-1], "nb_trades_total": len(b["trades"]),
                      "courbe": [[x["t"], x["valeur"]] for x in h[::pas]] + ([[h[-1]["t"], h[-1]["valeur"]]] if h else [])})
     return {"bots": bots, "signal": sig, "signaux": ec["signaux"][-200:], "ordres": ec["ordres"][-60:][::-1],
             "regles": {"capital": CAPITAL, "mise_depart": MISE_DEPART, "mise_max": MISE_MAX, "coupe_circuit": COUPE_CIRCUIT,

@@ -18,6 +18,7 @@ import btc_donnees  # noqa: E402
 import antigravity as ag  # noqa: E402
 import contexte  # noqa: E402
 import ecurie  # noqa: E402
+import agents  # noqa: E402
 import btc_labo as labo  # noqa: E402
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -287,6 +288,10 @@ def main():
     ch = etat.get("champion_info")
     print(f"Labo : {gens} générations, {essais} stratégies, champion = {ch['nom'] if ch else '—'}")
 
+    conseil = agents.banc_d_essai(ch["genome"], prix) if ch else None
+    if conseil:
+        etat["agents_actifs"] = conseil["actives"] or list(agents.TOUS)
+        print("Conseil des agents : activés sur 2024 = " + (", ".join(conseil["actives"]) or "aucun (on les teste tous)"))
     ec, msgs_ecurie = ecurie.preparer(lire("btc_ecurie.json", None, args.demo), etat, maintenant)
     nb_ordres = len(ec["ordres"])
     ec, _, _ = ecurie.avancer(ec, c, maintenant)
@@ -333,6 +338,7 @@ def main():
         "antigravity": ag.resultats(ag_props, ag_tech, prix, etat),
         "ecurie": ecurie.sortie_site(ec, c, maintenant, etat["testees"]),
         "contexte": contexte.resume(ctx),
+        "conseil": conseil and {**conseil, "lignes": [{k: v for k, v in x.items()} for x in conseil["lignes"]]},
     }
     if not args.demo:
         ecrire("btc_labo.json", etat)
