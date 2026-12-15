@@ -17,6 +17,8 @@ import numpy as np
 import pandas as pd
 
 FRAIS = 0.001 + 0.0005  # 0,1 % de frais + 0,05 % de glissement par ordre
+EMPRUNT_H = 0.0001 / 8   # pari à la baisse : coût d'emprunt (funding Binance par défaut 0,01 % / 8 h)
+STOP_BAISSE = 0.10        # stop obligatoire d'un pari à la baisse s'il n'en a pas (la perte n'a pas de limite)
 HEURES_AN = 24 * 365
 VERSION = 2
 ACTIFS = {"BTCUSDT": "BTC", "ETHUSDT": "ETH"}
@@ -54,8 +56,12 @@ FAMILLES.update({
     "volbreak": {"nom": "Cassure de volatilité (Larry Williams)", "params": {"portee": (6, 72), "k": (0.3, 1.5), "sortie_mm": (6, 120)},
                  "idee": "Acheter quand le prix dépasse le prix d'il y a N heures + une fraction de l'amplitude récente."},
 })
-COMMUNS = {"stop": (0.01, 0.20), "objectif": (0.02, 0.50), "filtre": (50, 1200), "suiveur_atr": (1.5, 8.0)}
-ENTIERS = {"rapide", "lente", "periode", "entree", "sortie", "n", "signal", "filtre", "seuil", "sortie_mm",
+COMMUNS = {"stop": (0.01, 0.20), "objectif": (0.02, 0.50), "filtre": (50, 1200), "suiveur_atr": (1.5, 8.0),
+           # contexte (0 = ignoré) : peur/euphorie du marché crypto et tension dans l'actualité mondiale
+           "fg_haut": (55, 95), "fg_bas": (5, 45), "tension": (0.5, 3.0)}
+BINAIRES = {"baisse"}  # 1 = a aussi le droit de parier à la baisse
+CONTEXTE = {}          # {"fg": série journalière 0-100, "tension": série journalière (écart à la normale)}
+ENTIERS = {"rapide", "lente", "periode", "entree", "sortie", "n", "signal", "filtre", "seuil", "sortie_mm", "fg_haut", "fg_bas",
            "atr_n", "tenkan", "kijun", "d", "bas", "haut", "portee"}
 ENTIERS_FAM = {"k": {"stochastique"}}
 
@@ -116,7 +122,8 @@ def nouveau(famille=None):
     for k, b in FAMILLES[famille]["params"].items():
         g[k] = _tirer(k, b, famille)
     for k, b in COMMUNS.items():
-        g[k] = _tirer(k, b) if random.random() < 0.5 else 0
+        g[k] = _tirer(k, b) if random.random() < (0.5 if k in ("stop", "objectif", "filtre", "suiveur_atr") else 0.2) else 0
+    g["baisse"] = int(random.random() < 0.3)
     return corriger(g)
 
 
@@ -131,6 +138,7 @@ def corriger(g):
         g["k_kc"] = round(g["k_bb"] * 0.75, 3)
     for k in COMMUNS:
         g.setdefault(k, 0)
+    g["baisse"] = int(bool(g.get("baisse")))
     return g
 
 
@@ -146,6 +154,8 @@ def muter(g, force=0.25):
             v = e[k] * float(np.exp(random.gauss(0, force)))
             v = min(max(v, b[0]), b[1])
             e[k] = int(round(v)) if _entier(k, g["famille"]) else round(v, 3)
+    if random.random() < 0.08:
+        e["baisse"] = 1 - int(bool(e.get("baisse")))
     return corriger(e)
 
 
@@ -183,6 +193,14 @@ def nommer(g):
         extras.append(f"filtre {g['filtre']}h")
     if g.get("suiveur_atr"):
         extras.append(f"suiveur {g['suiveur_atr']:.1f} ATR")
+    if g.get("fg_haut"):
+        extras.append(f"euphorie < {g['fg_haut']}")
+    if g.get("fg_bas"):
+        extras.append(f"peur > {g['fg_bas']}")
+    if g.get("tension"):
+        extras.append(f"tension < {g['tension']:.1f}")
+    if g.get("baisse"):
+        extras.append("⇅ hausse et baisse")
     return base + (" · " + " · ".join(extras) if extras else "")
 
 
@@ -196,6 +214,15 @@ def expliquer(g):
         t += f" N'achète que si le prix est au-dessus de sa moyenne sur {g['filtre']} heures ({g['filtre'] / 24:.0f} jours)."
     if g.get("suiveur_atr"):
         t += f" Stop suiveur : sort si le prix recule de {g['suiveur_atr']:.1f} fois la volatilité (ATR) sous son plus haut depuis l'achat."
+    if g.get("baisse"):
+        t += (" Parie aussi à la baisse : quand le signal de vente arrive" + (" et que le prix est sous sa moyenne longue" if g.get("filtre") else "")
+              + f", il vend à découvert (stop obligatoire à {(g.get('stop') or STOP_BAISSE) * 100:.0f} %).")
+    if g.get("fg_haut"):
+        t += f" N'achète pas quand le marché crypto est en euphorie (indice Fear & Greed au-dessus de {g['fg_haut']})."
+    if g.get("fg_bas"):
+        t += f" Ne parie pas à la baisse en pleine panique (Fear & Greed sous {g['fg_bas']})."
+    if g.get("tension"):
+        t += f" N'achète pas quand les actualités mondiales parlent anormalement de guerre et de crise (tension au-dessus de {g['tension']:.1f})."
     return t
 
 
@@ -283,40 +310,72 @@ def _supertrend(px, atr, mult):
     return haut
 
 
+def _contexte(nom, index):
+    """Série de contexte alignée sur les heures des prix (valeur de la VEILLE : jamais d'information future)."""
+    ser = CONTEXTE.get(nom)
+    if ser is None or not len(ser):
+        return np.full(len(index), np.nan)
+    h = ser.copy()
+    h.index = h.index + pd.Timedelta(days=1)  # la note du jour J n'est utilisable qu'à partir de J+1
+    return h.reindex(h.index.union(index)).ffill().reindex(index).to_numpy(dtype=float)
+
+
 def positions(g, c, journal=None):
-    """Pour chaque heure : 1 si on détient l'actif après la clôture, 0 sinon (décidé à la clôture).
+    """Pour chaque heure : 1 = acheté, -1 = parié à la baisse, 0 = en liquidités (décidé à la clôture).
     Si `journal` est une liste, on y note chaque trade avec la raison de sortie."""
     entree, sortie = signaux(g, c)
-    filtre = (c > c.rolling(g["filtre"]).mean()).to_numpy() if g.get("filtre") else np.ones(len(c), bool)
+    if g.get("filtre"):
+        mm = c.rolling(g["filtre"]).mean()
+        f_haut, f_bas = (c > mm).to_numpy(), (c < mm).to_numpy()
+    else:
+        f_haut = f_bas = np.ones(len(c), bool)
+    ok_long, ok_court = np.ones(len(c), bool), np.ones(len(c), bool)
+    if g.get("fg_haut") or g.get("fg_bas"):
+        fg = _contexte("fg", c.index)
+        if g.get("fg_haut"):
+            ok_long &= ~(fg > g["fg_haut"])
+        if g.get("fg_bas"):
+            ok_court &= ~(fg < g["fg_bas"])
+    if g.get("tension"):
+        ok_long &= ~(_contexte("tension", c.index) > g["tension"])
     e, s, px = entree.fillna(False).to_numpy(), sortie.fillna(False).to_numpy(), c.to_numpy()
+    baisse = bool(g.get("baisse"))
     stop, obj, suiv = g.get("stop") or 0, g.get("objectif") or 0, g.get("suiveur_atr") or 0
     atr = _atr(c, 48).to_numpy() if suiv else None
     pos = np.zeros(len(c), np.int8)
-    dedans, prix_entree, plus_haut, i_entree = 0, 0.0, 0.0, 0
+    sens, prix_entree, extreme, i_entree = 0, 0.0, 0.0, 0
     for i in range(len(c)):
-        if dedans:
-            plus_haut = max(plus_haut, px[i])
-            perf = px[i] / prix_entree - 1
+        sorti_sur_stop = False
+        if sens:
+            extreme = max(extreme, px[i]) if sens > 0 else min(extreme, px[i])
+            perf = sens * (px[i] / prix_entree - 1)
+            st = stop or (STOP_BAISSE if sens < 0 else 0)
             raison = None
-            if stop and perf <= -stop:
-                raison = f"stop de perte ({-stop * 100:.0f} %)"
+            if st and perf <= -st:
+                raison = f"stop de perte ({-st * 100:.0f} %)"
             elif obj and perf >= obj:
                 raison = f"objectif atteint (+{obj * 100:.0f} %)"
-            elif suiv and atr[i] == atr[i] and px[i] < plus_haut - suiv * atr[i]:
+            elif suiv and atr[i] == atr[i] and sens * (px[i] - extreme) < -suiv * atr[i]:
                 raison = "stop suiveur ATR"
-            elif s[i]:
-                raison = "signal de vente"
+            elif (s[i] if sens > 0 else e[i]):
+                raison = "signal de vente" if sens > 0 else "signal d'achat (fin du pari à la baisse)"
             if raison:
-                dedans = 0
                 if journal is not None:
-                    journal.append({"i_entree": i_entree, "i_sortie": i, "prix_entree": float(prix_entree),
+                    journal.append({"i_entree": i_entree, "i_sortie": i, "prix_entree": float(prix_entree), "sens": int(sens),
                                     "prix_sortie": float(px[i]), "resultat": float(perf), "sortie": raison})
-        elif e[i] and filtre[i]:
-            dedans, prix_entree, plus_haut, i_entree = 1, px[i], px[i], i
-        pos[i] = dedans
-    if dedans and journal is not None:
-        journal.append({"i_entree": i_entree, "i_sortie": None, "prix_entree": float(prix_entree),
-                        "prix_sortie": float(px[-1]), "resultat": float(px[-1] / prix_entree - 1), "sortie": "toujours en cours"})
+                sorti_sur_stop = not raison.startswith("signal")
+                sens = 0
+        if not sens and not sorti_sur_stop:
+            if e[i] and f_haut[i] and ok_long[i]:
+                sens = 1
+            elif baisse and s[i] and f_bas[i] and ok_court[i]:
+                sens = -1
+            if sens:
+                prix_entree, extreme, i_entree = px[i], px[i], i
+        pos[i] = sens
+    if sens and journal is not None:
+        journal.append({"i_entree": i_entree, "i_sortie": None, "prix_entree": float(prix_entree), "sens": int(sens),
+                        "prix_sortie": float(px[-1]), "resultat": float(sens * (px[-1] / prix_entree - 1)), "sortie": "toujours en cours"})
     return pd.Series(pos, index=c.index)
 
 
@@ -324,7 +383,7 @@ def rendements(pos, c):
     p = pos.shift(1).fillna(0).to_numpy()  # la position décidée à la clôture vaut pour l'heure suivante
     r = c.pct_change().fillna(0).to_numpy()
     chg = np.abs(np.diff(p, prepend=0))
-    return pd.Series(p * r - chg * FRAIS, index=c.index), pd.Series(chg, index=c.index)
+    return pd.Series(p * r - chg * FRAIS - (p < 0) * EMPRUNT_H, index=c.index), pd.Series(chg, index=c.index)
 
 
 def stats(r, chg):
@@ -349,7 +408,7 @@ def _par_periode(r, chg, pos):
         m = (r.index >= pd.Timestamp(d, tz="UTC")) & (r.index <= pd.Timestamp(f, tz="UTC"))
         st = stats(r[m], chg[m])
         if st:
-            st["exposition"] = round(float(pos[m].mean()), 3)
+            st["exposition"] = round(float(pos[m].abs().mean()), 3)
         out[nom] = st
     return out
 
@@ -365,7 +424,7 @@ def evaluer(g, prix):
         rs.append(r), chgs.append(chg), poss.append(pos)
     r = pd.concat(rs, axis=1).fillna(0).mean(axis=1)
     chg = pd.concat(chgs, axis=1).fillna(0).sum(axis=1)
-    pos = pd.concat(poss, axis=1).fillna(0).mean(axis=1)
+    pos = pd.concat(poss, axis=1).fillna(0).abs().mean(axis=1)
     out = _par_periode(r, chg, pos)
     out["actifs"] = actifs
     return out

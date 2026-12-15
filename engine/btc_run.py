@@ -16,6 +16,8 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import btc_donnees  # noqa: E402
 import antigravity as ag  # noqa: E402
+import contexte  # noqa: E402
+import ecurie  # noqa: E402
 import btc_labo as labo  # noqa: E402
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +44,7 @@ def trader(pf, champion, c, maintenant):
     if pf is None:
         pf = {"debut": maintenant, "cash": CAPITAL, "btc": 0.0, "prix_depart": prix, "frais": 0.0,
               "historique": [], "ordres": [], "prix_entree": None}
-    voulu = int(labo.positions(champion["genome"], c).iloc[-1]) if champion else 0  # c = BTC
+    voulu = int(labo.positions(champion["genome"], c).iloc[-1] > 0) if champion else 0  # c = BTC (ce portefeuille historique ne fait que des achats)
     tenu = pf["btc"] > 0
     evenement = None
     if voulu and not tenu:
@@ -263,6 +265,9 @@ def main():
     c = prix["BTCUSDT"]
     print(f"BTC : {len(c)} heures, dernier prix {c.iloc[-1]:,.0f} $ le {c.index[-1]}")
 
+    ctx = contexte.charger(c.index, args.demo)
+    labo.CONTEXTE.update(ctx)
+
     etat = lire("btc_labo.json", {}, args.demo)
     if etat.get("version") != labo.VERSION:  # nouvelles règles d'entraînement : on repart de zéro
         etat = {"version": labo.VERSION, "historique_versions": etat.get("historique_versions", []) + (
@@ -282,12 +287,22 @@ def main():
     ch = etat.get("champion_info")
     print(f"Labo : {gens} générations, {essais} stratégies, champion = {ch['nom'] if ch else '—'}")
 
+    ec, msgs_ecurie = ecurie.preparer(lire("btc_ecurie.json", None, args.demo), etat, maintenant)
+    nb_ordres = len(ec["ordres"])
+    ec, _, _ = ecurie.avancer(ec, c, maintenant)
+    nouveaux_ordres = ec["ordres"][nb_ordres:] if len(ec["ordres"]) >= nb_ordres else []
+    print(f"Écurie : {len(ec['bots'])} bots, {len(nouveaux_ordres)} ordres ce passage")
+
     pf, evt = trader(lire("btc_portefeuille.json", None, args.demo), ch, c, maintenant)
     activite = lire("btc_activite.json", [], args.demo)
     if change:
         activite.append({"t": maintenant, "texte": f"Nouveau champion : « {ch['nom']} »", "detail": f"Note de validation {ch['score_val']}."})
     if evt:
         activite.append({"t": maintenant, "texte": f"Trader BTC fictif : {evt['ordre'].lower()} à {evt['prix']:,.0f} $".replace(",", " "), "detail": evt["raison"]})
+    for m in msgs_ecurie:
+        activite.append({"t": maintenant, "texte": "Écurie : " + m, "detail": ""})
+    for o in nouveaux_ordres[-5:]:
+        activite.append({"t": maintenant, "texte": f"Écurie : {o['bot']} → {o['ordre'].lower()} à {o['prix']:,.0f} $".replace(",", " "), "detail": o["raison"][:200]})
     if graines:
         activite.append({"t": maintenant, "texte": f"Antigravity : {len(graines)} nouvelles idées ajoutées au Labo", "detail": "Elles passent le même examen que les autres."})
     activite.append({"t": maintenant, "texte": f"Labo : {gens} générations de plus ({etat['generations']} au total)", "detail": f"{essais} stratégies essayées pendant ce passage."})
@@ -316,11 +331,14 @@ def main():
         "entrainement_champion": entrainement_champion(ch, c, maintenant[:10]),
         "bibliotheque": bibliotheque(temple),
         "antigravity": ag.resultats(ag_props, ag_tech, prix, etat),
+        "ecurie": ecurie.sortie_site(ec, c, maintenant, etat["testees"]),
+        "contexte": contexte.resume(ctx),
     }
     if not args.demo:
         ecrire("btc_labo.json", etat)
         ecrire("btc_portefeuille.json", pf)
         ecrire("btc_activite.json", activite)
+        ecrire("btc_ecurie.json", ec)
     with open(os.path.join(RACINE, "app", "btc.js"), "w", encoding="utf-8") as f:
         f.write("// Écrit automatiquement par engine/btc_run.py. Ne pas modifier à la main.\n")
         f.write("window.NEBULA_BTC = " + json.dumps(sortie, ensure_ascii=False, separators=(",", ":"), default=float) + ";\n")

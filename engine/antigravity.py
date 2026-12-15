@@ -39,7 +39,7 @@ def _controler(cle, mod):
         return "PARAMS doit lister au moins un réglage avec ses bornes (min, max)"
     for k, b in mod.PARAMS.items():
         if k in labo.COMMUNS:
-            return f"le réglage « {k} » est réservé au Labo (stop, objectif, filtre, suiveur_atr sont ajoutés automatiquement)"
+            return f"le réglage « {k} » est réservé au Labo (stop, objectif, filtre, suiveur_atr, baisse et filtres de contexte sont ajoutés automatiquement)"
         if not (isinstance(b, (tuple, list)) and len(b) == 2 and 0 < b[0] < b[1]):
             return f"bornes invalides pour « {k} » (il faut (min, max) avec 0 < min < max)"
     c = _serie_test()
@@ -119,6 +119,7 @@ def charger_propositions():
                     v = min(max(float(v), b[0]), b[1])
                     v = int(round(v)) if labo._entier(k, fam) else round(v, 3)
                 propre[k] = v
+            propre["baisse"] = int(bool(g.get("baisse")))
             propre = labo.corriger(propre)
             genomes.append(propre)
             rapport.append({"fichier": fichier, "titre": p.get("titre", os.path.basename(chemin)),

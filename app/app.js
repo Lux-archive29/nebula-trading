@@ -30,7 +30,7 @@ const STRAT = Object.fromEntries(D.strategies.map(s => [s.id, s]));
 const REF = STRAT.reference;
 const P = D.portefeuille;
 
-const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['§', 'BTC · Labo 24 h/24'], ['compte', '📋', 'Compte rendu'], ['labo', '🧬', 'Labo BTC'], ['entrainement', '🥋', 'Entraînement du champion'], ['btc', '₿', 'BTC fictif en direct'],
+const MENU = [['accueil', '🕳️', 'Accueil'], ['agents', '🤖', 'Agents'], ['§', 'BTC · Labo 24 h/24'], ['compte', '📋', 'Compte rendu'], ['labo', '🧬', 'Labo BTC'], ['entrainement', '🥋', 'Entraînement du champion'], ['btc', '🏁', 'Écurie en direct'],
   ['§', 'Actions'], ['strategies', '🧠', 'Stratégies'], ['backtests', '⏪', 'Backtests'], ['portefeuille', '💼', 'Portefeuille actions'], ['§', ''], ['apprendre', '📚', 'Apprendre & journal']];
 let galaxie = null;
 
@@ -351,22 +351,59 @@ PAGES.labo = () => {
 
 PAGES.btc = () => {
   if (!B) return pasEncore();
-  const pf = B.portefeuille, h = pf.historique, ch = B.champion;
-  const investi = pf.btc > 0;
-  return `<div class="contenu"><div class="ligne" style="align-items:flex-start"><div><h1>₿ BTC fictif en direct</h1>
-   <p class="sous">Le champion du Labo trade le vrai marché du BTC, toutes les heures, avec 10 000 $ qui n'existent pas. Démarré le ${dateFr(pf.debut)}.</p></div>
+  const E = B.ecurie;
+  if (!E) return '<div class="contenu"><h1>🏁 Écurie en direct</h1><div class="info">L\'écurie démarre au prochain passage du Labo (dans moins d\'une heure).</div></div>';
+  const R = E.regles, S = E.signal, C = B.contexte || {};
+  const COUL = ['#ffb347', '#b388ff', '#7bd88f', '#ff7aa8', '#4dd0e1', '#ffd54f', '#a1887f', '#90a4ae'];
+  const couleur = (b, i) => b.type === 'garder' ? '#4fc3f7' : b.type === 'hasard' ? '#8a8c9c' : COUL[i % COUL.length];
+  const sensTxt = s => s > 0 ? '<span class="vert">Acheté</span>' : s < 0 ? '<span class="rouge">Parie à la baisse</span>' : '<span class="gris">En attente</span>';
+  const niv = p => `<span class="badge ${['', 'b-gris', 'b-bleu', 'b-vert', 'b-vert'][p.niveau]}" title="${esc(p.niveau_nom)}">Niveau ${p.niveau}</span>`;
+  const ref = E.bots.find(b => b.type === 'garder') || E.bots[0];
+  const dates = ref.courbe.map(x => x[0]);
+  const series = E.bots.map((b, i) => { const m = Object.fromEntries(b.courbe); let last = 10000; return { nom: b.nom, couleur: couleur(b, i), epaisseur: b.type === 'strategie' ? 2 : 1.3, pointille: b.type !== 'strategie', valeurs: dates.map(d => (last = m[d] ?? last)) }; });
+  const ordreCls = S.ordre === 'ACHAT' ? 'vert' : S.ordre === 'ATTENTE' ? 'or' : 'rouge';
+  return `<div class="contenu"><div class="ligne" style="align-items:flex-start"><div><h1>🏁 Écurie en direct</h1>
+   <p class="sous">Plusieurs bots tradent le vrai cours du BTC toutes les heures, chacun avec ${usd(R.capital)} fictifs. Chacun doit <b>prouver</b> son avantage, trade après trade, contre deux témoins : « Garder » et « Hasard ».</p></div>
    <span class="badge b-vert" style="font-size:13px;padding:6px 14px">● Argent fictif · aucun risque</span></div>
-  <div class="grille" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
-   ${kpi('Prix du BTC', usd(B.prix.dernier), `<span class="${couleurSigne(B.prix.variation_24h)}">${pct(B.prix.variation_24h)} sur 24 h</span>`)}
-   ${kpi('Valeur du portefeuille', usd(pf.valeur), `<span class="${couleurSigne(pf.valeur - 10000)}">${pct(pf.valeur / 10000 - 1)}</span>`)}
-   ${kpi('Si on avait juste gardé du BTC', usd(pf.reference), `<span class="${couleurSigne(pf.reference - 10000)}">${pct(pf.reference / 10000 - 1)}</span>`)}
-   ${kpi('Position actuelle', investi ? 'En BTC' : 'En cash', `<span class="gris">${investi ? pf.btc.toFixed(5) + ' BTC' : 'Le champion attend un signal'} · frais payés ${usd(pf.frais)}</span>`, investi ? 'or' : '')}
+  <div class="grille" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:14px">
+   <div class="carte" style="border-color:#3a3320"><div class="l gris" style="font-size:12px;text-transform:uppercase;letter-spacing:.08em">Ordre de l'écosystème, maintenant</div>
+    <div class="${ordreCls}" style="font-size:34px;font-weight:700;margin:6px 0">${S.ordre}</div>
+    <div class="gris" style="font-size:13px">Vote des bots actifs, pondéré par leur niveau de preuve (score ${num(S.score)}, de −1 à +1). BTC à ${usd(B.prix.dernier)}.</div>
+    ${S.avertissement ? `<div class="info" style="margin-top:10px">⚠️ ${esc(S.avertissement)}</div>` : ''}</div>
+   ${C.fg ? kpi('Peur ou euphorie (crypto)', `${C.fg.valeur} / 100`, `<span class="gris">${esc(C.fg.mot)} · Fear & Greed du ${dateFr(C.fg.date)}</span>`, C.fg.valeur < 45 ? 'rouge' : C.fg.valeur > 55 ? 'vert' : '') : kpi('Peur ou euphorie (crypto)', '—', '<span class="gris">source indisponible</span>')}
+   ${C.tension ? kpi('Tension dans l\'actualité mondiale', num(C.tension.valeur), `<span class="gris">${esc(C.tension.mot)} · guerre, sanctions, droits de douane (GDELT, ${dateFr(C.tension.date)})</span>`, C.tension.valeur > 1 ? 'rouge' : '') : kpi('Tension dans l\'actualité mondiale', '—', '<span class="gris">source indisponible</span>')}
   </div>
-  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Valeur heure par heure</h3><div>${legende([['#ffb347', 'Champion'], ['#4fc3f7', 'BTC seul']])}</div></div>
-   ${h.length > 1 ? graphe('live', h.map(x => x.t), [{ nom: 'BTC seul', valeurs: h.map(x => x.reference), couleur: '#4fc3f7', pointille: true, epaisseur: 1.5 }, { nom: 'Champion', valeurs: h.map(x => x.valeur), couleur: '#ffb347', remplir: true }], { h: 220, format: usd }) : '<div class="vide" style="padding:50px">La courbe apparaît après le 2e passage (dans une heure).</div>'}</div>
-  ${ch ? `<div class="info" style="margin-bottom:14px"><b>Stratégie suivie :</b> ${esc(ch.nom)}. ${esc(ch.explication)} Quand le Juge élit un nouveau champion, le Trader change de stratégie à l'heure suivante.</div>` : ''}
-  <div class="carte"><h3>Ordres fictifs</h3>${pf.ordres.length ? `<table><tr><th>Quand</th><th>Ordre</th><th>Prix</th><th>Montant</th><th>Frais</th><th>Résultat</th><th>Pourquoi</th></tr>
-   ${pf.ordres.map(o => `<tr><td style="white-space:nowrap">${heureFr(o.t)}</td><td class="${o.ordre === 'ACHAT' ? 'vert' : 'rouge'}">${o.ordre}</td><td>${usd(o.prix)}</td><td>${usd(o.montant)}</td><td class="gris">${o.frais.toFixed(2)} $</td><td class="${o.resultat == null ? 'gris' : couleurSigne(o.resultat)}">${o.resultat == null ? '—' : pct(o.resultat)}</td><td class="gris" style="font-size:12px">${esc(o.raison)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucun ordre pour l\'instant : le champion attend son signal.</div>'}</div>
+  <div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>Valeur de chaque bot</h3><div>${legende(E.bots.map((b, i) => [couleur(b, i), b.type === 'strategie' ? b.nom.split(' · ')[0] : b.nom]))}</div></div>
+   ${dates.length > 1 ? graphe('ecurie', dates, series, { h: 240, format: usd }) : '<div class="vide" style="padding:50px">Les courbes apparaissent après le 2e passage (dans une heure).</div>'}</div>
+  <div class="carte" style="margin-bottom:14px"><h3>📒 Carnet de preuves</h3>
+   <p class="gris" style="margin-top:0;line-height:1.5">On ne juge pas un bot à son taux de réussite, mais à son <b>gain moyen par trade après frais</b> et à sa statistique <b>t</b> (au-dessus de 3 = le hasard n'explique plus le résultat). La mise ne monte qu'avec le niveau de preuve.</p>
+   <div style="overflow-x:auto"><table style="font-size:13px"><tr><th>Bot</th><th>Position</th><th>Valeur</th><th>Trades</th><th>Gain moyen / trade</th><th>t</th><th>Trades encore nécessaires</th><th>Réussite (prudente)</th><th>Valeur à 24 h</th><th>Niveau</th><th>Mise</th><th>Pire chute 1 fois sur 20</th></tr>
+   ${E.bots.map((b, i) => { const p = b.preuves, mc = b.monte_carlo; return `<tr><td><span class="pt" style="background:${couleur(b, i)}"></span><b>${esc(b.nom)}</b>${b.statut !== 'actif' ? ` <span class="badge b-rouge">${esc(b.statut)}</span>` : ''}</td>
+    <td>${sensTxt(b.sens)}${b.position.latent != null ? ` <span class="${couleurSigne(b.position.latent)}">${pct(b.position.latent)}</span>` : ''}</td>
+    <td>${usd(b.valeur)} <span class="${couleurSigne(p.perf)}">${pct(p.perf)}</span></td><td>${p.n}</td>
+    <td class="${couleurSigne(p.gain_moyen)}">${p.n ? pct(p.gain_moyen) : '—'}</td><td>${p.n > 1 ? num(p.t) : '—'}</td>
+    <td class="gris">${b.type === 'garder' ? '—' : p.trades_necessaires ? p.trades_necessaires.toLocaleString('fr-FR') : p.n >= 2 ? 'aucun avantage visible' : 'pas encore de trade'}</td>
+    <td class="gris">${p.n ? Math.round(p.reussite_prudente * 100) + ' %' : '—'}</td><td class="${couleurSigne(p.clv24 || 0)}">${p.clv24 == null ? '—' : pct(p.clv24)}</td>
+    <td>${b.type === 'strategie' ? niv(p) : '<span class="gris">témoin</span>'}</td><td>${b.type === 'garder' ? '100 %' : Math.round(p.mise * 100) + ' %'}</td>
+    <td class="rouge" title="${mc ? esc('Monte-Carlo sur ' + mc.base + ' : 1 fois sur 20, la chute dépasse ce chiffre sur ' + mc.trades + ' trades') : ''}">${mc ? pct(mc.pire_chute_1_sur_20) : '—'}</td></tr>`; }).join('')}</table></div>
+   <p class="gris" style="font-size:12px;margin-bottom:0">Niveaux : 1 = taux de réussite seulement · 2 = profit après au moins 10 trades · 3 = avantage prouvé (t > 3 sur au moins 30 trades) · 4 = niveau 3 + bat les deux témoins + valeur à 24 h positive. « Réussite prudente » : le taux de réussite ramené vers 50 % tant qu'il y a peu de trades. « Valeur à 24 h » : en moyenne, de combien le prix est allé dans le bon sens 24 h après l'entrée.</p></div>
+  <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(440px,1fr));margin-bottom:14px">${E.bots.map((b, i) => `<div class="carte"><div class="ligne"><b><span class="pt" style="background:${couleur(b, i)}"></span>${esc(b.nom)}</b>${b.type === 'strategie' ? niv(b.preuves) : '<span class="badge b-gris">témoin</span>'}</div>
+    <p style="font-size:13px;line-height:1.5;color:#b8bac6">${esc(b.explication)}</p>
+    <p class="gris" style="font-size:12px">${b.origine ? esc(b.origine) + ' · ' : ''}dans l'écurie depuis le ${dateFr(b.debut)} · ${sensTxt(b.sens)}${b.position.depuis ? ' depuis le ' + heureFr(b.position.depuis) + ' à ' + usd(b.position.prix_entree) : ''}</p>
+    ${b.monte_carlo ? `<p class="gris" style="font-size:12px">Monte-Carlo (${esc(b.monte_carlo.base)}, mise ${Math.round(b.monte_carlo.mise * 100)} %, ${b.monte_carlo.trades} trades) : scénario médian <span class="${couleurSigne(b.monte_carlo.median)}">${pct(b.monte_carlo.median)}</span>, 1 fois sur 20 pire que <span class="rouge">${pct(b.monte_carlo.p5)}</span>, chance de finir en perte ${Math.round(b.monte_carlo.chance_perte * 100)} %.</p>` : ''}
+    ${b.trades.length ? `<table style="font-size:12px"><tr><th>Entrée</th><th>Sens</th><th>Mise</th><th>Sortie</th><th>Résultat net</th><th>À 24 h</th></tr>${b.trades.slice(0, 6).map(t => `<tr><td>${heureFr(t.t_entree)}<div class="gris">${usd(t.prix_entree)}</div></td><td>${t.sens > 0 ? '<span class="vert">achat</span>' : '<span class="rouge">baisse</span>'}</td><td>${usd(t.mise)}</td><td>${t.t_sortie ? heureFr(t.t_sortie) + `<div class="gris">${esc(t.raison_sortie)}</div>` : '<span class="gris">en cours</span>'}</td><td class="${t.resultat == null ? 'gris' : couleurSigne(t.resultat)}">${t.resultat == null ? '—' : pct(t.resultat)}</td><td class="${couleurSigne(t.clv24 || 0)}">${t.clv24 == null ? '—' : pct(t.clv24)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucun trade pour l\'instant.</div>'}</div>`).join('')}</div>
+  <div class="carte" style="margin-bottom:14px"><h3>Derniers ordres de l'écurie</h3>${E.ordres.length ? `<table style="font-size:13px"><tr><th>Quand</th><th>Bot</th><th>Ordre</th><th>Prix</th><th>Montant</th><th>Résultat net</th></tr>
+   ${E.ordres.slice(0, 25).map(o => `<tr><td style="white-space:nowrap">${heureFr(o.t)}</td><td>${esc(o.bot)}</td><td class="${o.ordre === 'ACHAT' || o.ordre.startsWith('RACHAT') ? 'vert' : 'rouge'}">${esc(o.ordre)}</td><td>${usd(o.prix)}</td><td>${usd(o.montant)}</td><td class="${o.resultat == null ? 'gris' : couleurSigne(o.resultat)}">${o.resultat == null ? '—' : pct(o.resultat)}</td></tr>`).join('')}</table>` : '<div class="vide">Aucun ordre pour l\'instant.</div>'}</div>
+  <div class="carte"><h3>📜 Le manuel du bot (règles écrites à l'avance, au calme)</h3>
+   <ol style="line-height:1.7;font-size:14px;margin:0;padding-left:20px">
+    <li><b>Argent fictif uniquement.</b> Pas d'argent réel tant qu'aucun bot n'a atteint le niveau 4 pendant plusieurs mois. Jamais d'effet de levier, jamais d'argent dont on a besoin.</li>
+    <li><b>Mise prudente.</b> ${Math.round(R.mise_depart * 100)} % du capital par trade tant que rien n'est prouvé. Au niveau 3, un quart de Kelly calculé sur les trades en direct, plafonné à ${Math.round(R.mise_max * 100)} %.</li>
+    <li><b>Coupe-circuit.</b> Un bot qui perd ${Math.round(-R.coupe_circuit * 100)} % s'arrête tout seul et passe « à analyser ». On ne le modifie pas dans la panique.</li>
+    <li><b>Parier à la baisse : avec un stop.</b> Chaque pari à la baisse a un stop (${Math.round(R.stop_baisse * 100)} % par défaut) et paie un coût d'emprunt de ${(R.emprunt_8h * 100).toFixed(2).replace('.', ',')} % toutes les 8 h. Frais : ${(R.frais * 100).toFixed(2).replace('.', ',')} % par ordre.</li>
+    <li><b>Pas de fiche, pas de trade.</b> Chaque bot affiche pourquoi il devrait marcher (son explication) et la preuve qu'il marche (son carnet). Il est retiré s'il reste sans avantage visible après le nombre de trades prévu.</li>
+    <li><b>Beaucoup d'essais trompent.</b> Le Labo a testé ${B.ecurie.barre_hasard.tests.toLocaleString('fr-FR')} stratégies. À ce niveau, le hasard seul peut fabriquer un champion avec t ≈ ${num(B.ecurie.barre_hasard.t_hasard)} sur ses données d'entraînement. Seul le trading en direct, sur des cours que personne n'a vus, peut trancher.</li>
+    <li><b>Un nouveau champion n'entre dans l'écurie</b> que s'il est solide en 2024 sur BTC <b>et</b> ETH et qu'il résiste quand on bouge ses réglages (un plateau, pas un pic).</li>
+   </ol></div>
   </div>`;
 };
 
