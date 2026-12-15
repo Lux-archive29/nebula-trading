@@ -389,6 +389,19 @@ function grapheTrade(dates, prix, trades, opt = {}) {
   return `<div style="position:relative">${s}${marques}</div><div class="ligne gris" style="font-size:11px;margin-top:4px"><span>${opt.debut || ''}</span><span><span class="pt" style="background:#7bd88f"></span>achat <span class="pt" style="background:#ff7a7a;border-radius:2px;margin-left:10px"></span>vente</span><span>${opt.fin || ''}</span></div>`;
 }
 
+function carteAntigravity(A) {
+  if (!A) return '';
+  const r = x => x == null ? '—' : `<span class="${couleurSigne(x)}">${pct(x)}</span>`;
+  const badge = st => st === 'branchée' || st === 'testée' ? '<span class="badge b-vert">' + st + '</span>' : '<span class="badge b-rouge">' + st + '</span>';
+  const vide = !A.techniques.length && !A.propositions.length;
+  return `<div class="carte" style="margin-bottom:14px"><div class="ligne"><h3>🛰️ Renforts Antigravity</h3><span class="gris" style="font-size:12px">dossier antigravity/ du dépôt</span></div>
+   <p class="gris" style="margin-top:0;line-height:1.5">Antigravity cherche des idées pour booster le champion et les dépose dans le dépôt. Le Labo les contrôle (pas de triche, pas de regard vers le futur) puis leur fait passer <b>exactement le même examen</b> : entraînement 2020-2023, choix sur 2024, examen 2025.</p>
+   ${vide ? '<div class="vide">Antigravity n\'a encore rien envoyé. Dès qu\'un fichier arrive dans antigravity/techniques/ ou antigravity/propositions/, il apparaît ici au passage suivant.</div>' : ''}
+   ${A.techniques.length ? `<h4 style="margin:12px 0 6px">Nouvelles techniques</h4><table><tr><th>Technique</th><th>État</th><th>Au temple</th><th>Meilleure version (entraînement · 2024 · examen 2025)</th></tr>${A.techniques.map(t => `<tr><td><b>${esc(t.nom)}</b>${t.est_champion ? ' 🏆' : ''}<div class="gris" style="font-size:12px">${esc(t.idee || '')}${t.source ? ` · <a class="bleu" href="${esc(t.source)}" target="_blank" rel="noopener">source ↗</a>` : ''}</div></td><td>${badge(t.statut)}${t.raison ? `<div class="gris" style="font-size:12px">${esc(t.raison)}</div>` : ''}</td><td>${t.nb_temple ?? '—'}</td><td>${t.meilleur ? `${r(t.meilleur.rendements.entrainement)} · ${r(t.meilleur.rendements.validation)} · ${r(t.meilleur.rendements.examen)}` : '—'}</td></tr>`).join('')}</table>` : ''}
+   ${A.propositions.length ? `<h4 style="margin:16px 0 6px">Réglages proposés</h4><table><tr><th>Proposition</th><th>Point faible visé</th><th>Entraînement</th><th>2024</th><th>Examen 2025</th><th>Bat le champion en 2024 ?</th></tr>${A.propositions.map(p => `<tr><td><b>${esc(p.titre)}</b><div class="gris" style="font-size:12px">${esc(p.nom || p.raison || '')}</div><div style="font-size:12px;color:#b8bac6">${esc(p.pourquoi || '')}</div></td><td style="font-size:12px">${esc(p.point_faible || '')}</td>${p.rendements ? `<td>${r(p.rendements.entrainement)}</td><td>${r(p.rendements.validation)}</td><td>${r(p.rendements.examen)}</td><td>${p.bat_champion ? '<span class="vert">Oui</span>' : '<span class="rouge">Non</span>'}</td>` : `<td colspan="4">${badge(p.statut)}</td>`}</tr>`).join('')}</table>` : ''}
+  </div>`;
+}
+
 PAGES.entrainement = () => {
   if (!B || !B.entrainement_champion) return pasEncore();
   const E = B.entrainement_champion, T = E.terrain, S = E.stats_reels, ch = B.champion;
@@ -412,6 +425,7 @@ PAGES.entrainement = () => {
      <table style="font-size:12px;margin-top:6px"><tr><td class="gris">Achat</td><td>${usd(t.prix_entree)}</td><td class="gris">Vente</td><td>${usd(t.prix_sortie)}</td></tr>
      <tr><td class="gris">Durée</td><td>${t.duree_h < 48 ? t.duree_h + ' h' : Math.round(t.duree_h / 24) + ' jours'}</td><td class="gris">Pourquoi la vente</td><td>${esc(t.sortie_raison)}</td></tr></table></div>`).join('')}</div>
    <div class="info" style="margin-top:12px"><b>Pourquoi il achète :</b> ${esc(E.entree_raison)}</div>` : '<div class="vide">Le champion n\'a encore fait aucun trade sur 2025-2026.</div>'}</div>
+  ${carteAntigravity(B.antigravity)}
   <div class="carte"><h3>📚 Bibliothèque de techniques (trouvées sur le web, testées par le Labo)</h3>
    <p class="gris" style="margin-top:0;line-height:1.5">Chaque technique devient une « famille » que le Labo peut tester, mélanger et ajuster. Elles passent toutes le même contrôle : entraînement 2020-2023, choix sur 2024, examen 2025. Une technique célèbre n'est pas forcément rentable sur la crypto.</p>
    <div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${B.bibliotheque.map(b => `<div class="carte" style="background:#0d0e15">

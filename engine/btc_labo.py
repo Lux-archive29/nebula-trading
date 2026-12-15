@@ -173,7 +173,7 @@ def nommer(g):
         "ichimoku": lambda: f"Ichimoku {p['tenkan']}/{p['kijun']}",
         "stochastique": lambda: f"Stochastique {p['k']}/{p['d']} ({p['bas']}/{p['haut']})",
         "volbreak": lambda: f"Cassure de volatilité {p['portee']}h ×{p['k']:.2f}",
-    }[f]()
+    }.get(f, lambda: FAMILLES[f]["nom"] + " (" + ", ".join(f"{k} {p[k]}" for k in FAMILLES[f]["params"]) + ")")()
     extras = []
     if g.get("stop"):
         extras.append(f"stop {g['stop'] * 100:.0f} %")
@@ -207,8 +207,13 @@ def _rsi(c, n):
     return 100 - 100 / (1 + h / b.replace(0, np.nan))
 
 
+EXTERNES = {}  # techniques apportées par Antigravity (engine/antigravity.py les branche ici)
+
+
 def signaux(g, c):
     f = g["famille"]
+    if f in EXTERNES:
+        return EXTERNES[f](c, g)
     if f == "tendance":
         haut = c.rolling(g["rapide"]).mean() > c.rolling(g["lente"]).mean()
         return haut, ~haut
@@ -390,10 +395,12 @@ def score_validation(ev):
 
 
 # ---------------------------------------------------------------- évolution
-def evoluer(etat, c, budget_s=420, taille=40):
-    """Fait tourner des générations jusqu'à épuisement du budget de temps."""
+def evoluer(etat, c, budget_s=420, taille=40, graines=()):
+    """Fait tourner des générations jusqu'à épuisement du budget de temps.
+    `graines` : stratégies proposées de l'extérieur (Antigravity), ajoutées à la population de départ."""
     t0 = time.time()
-    pop = [corriger(dict(g)) for g in etat.get("population", [])] or [nouveau() for _ in range(taille)]
+    pop = [corriger(dict(g)) for g in etat.get("population", []) if g.get("famille") in FAMILLES] or [nouveau() for _ in range(taille)]
+    pop += [corriger(dict(g)) for g in graines]
     presentes = {g["famille"] for g in pop}
     pop += [nouveau(f) for f in FAMILLES if f not in presentes for _ in range(2)]  # nouvelles techniques : on leur donne une chance
     memo = {}
@@ -424,9 +431,9 @@ def evoluer(etat, c, budget_s=420, taille=40):
     return gens, memo
 
 
-def mettre_a_jour(etat, c, budget_s=420):
-    gens, memo = evoluer(etat, c, budget_s)
-    temple = {h["id"]: h for h in etat.get("temple", [])}
+def mettre_a_jour(etat, c, budget_s=420, graines=()):
+    gens, memo = evoluer(etat, c, budget_s, graines=graines)
+    temple = {h["id"]: h for h in etat.get("temple", []) if h["famille"] in FAMILLES}
     for k, (ev, g) in memo.items():
         temple[k] = {"id": k, "genome": g, "nom": nommer(g), "famille": g["famille"], "stats": ev,
                      "score": score(ev), "score_val": score_validation(ev)}
@@ -456,7 +463,7 @@ def mettre_a_jour(etat, c, budget_s=420):
     candidats = [h for h in garde[:15] if h["score"] > 0]
     meilleur = max(candidats, key=lambda h: h["score_val"], default=None)
     ancien = next((h for h in garde if etat.get("champion") and h["id"] == etat["champion"]), None)
-    if ancien is None and etat.get("champion_info"):
+    if ancien is None and (etat.get("champion_info") or {}).get("famille") in FAMILLES:
         ancien = etat["champion_info"]
         ancien["stats"] = evaluer(ancien["genome"], c)
         ancien["score"], ancien["score_val"] = score(ancien["stats"]), score_validation(ancien["stats"])

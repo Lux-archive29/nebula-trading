@@ -1,0 +1,6 @@
+{
+  "titre": "Exemple : tendance lente avec stop à 12 %",
+  "point_faible": "Le champion perd quand le marché stagne (2025)",
+  "pourquoi": "Une tendance très lente évite les faux départs ; le stop à 12 % limite les grosses chutes.",
+  "genome": {"famille": "tendance", "rapide": 48, "lente": 600, "stop": 0.12, "objectif": 0, "filtre": 0, "suiveur_atr": 0}
+}

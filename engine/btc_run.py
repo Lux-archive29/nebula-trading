@@ -15,6 +15,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import btc_donnees  # noqa: E402
+import antigravity as ag  # noqa: E402
 import btc_labo as labo  # noqa: E402
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -266,7 +267,18 @@ def main():
     if etat.get("version") != labo.VERSION:  # nouvelles règles d'entraînement : on repart de zéro
         etat = {"version": labo.VERSION, "historique_versions": etat.get("historique_versions", []) + (
             [{"version": etat.get("version", 1), "generations": etat.get("generations"), "champion": (etat.get("champion_info") or {}).get("nom")}] if etat else [])}
-    gens, essais, change = labo.mettre_a_jour(etat, prix, args.budget)
+    # Renforts Antigravity : nouvelles techniques + réglages proposés (contrôlés, puis même examen que tout le monde)
+    ag_tech = ag.charger_techniques()
+    ag_genomes, ag_props = ag.charger_propositions()
+    vues = set(etat.get("ag_vues", []))
+    graines = [g for g in ag_genomes if labo.cle(g) not in vues]
+    graines += [labo.nouveau(t["cle"]) for t in ag_tech if t["statut"] == "branchée" and t["cle"] not in vues for _ in range(4)]
+    etat["ag_vues"] = sorted(vues | {labo.cle(g) for g in ag_genomes} | {t["cle"] for t in ag_tech if t["statut"] == "branchée"})
+    for t in ag_tech:
+        print(f"Antigravity technique {t['fichier']} : {t['statut']}" + (f" ({t['raison']})" if t["raison"] else ""))
+    for r in ag_props:
+        print(f"Antigravity proposition {r['fichier']} : {r['statut']}" + (f" ({r['raison']})" if r["raison"] else ""))
+    gens, essais, change = labo.mettre_a_jour(etat, prix, args.budget, graines=graines)
     ch = etat.get("champion_info")
     print(f"Labo : {gens} générations, {essais} stratégies, champion = {ch['nom'] if ch else '—'}")
 
@@ -276,6 +288,8 @@ def main():
         activite.append({"t": maintenant, "texte": f"Nouveau champion : « {ch['nom']} »", "detail": f"Note de validation {ch['score_val']}."})
     if evt:
         activite.append({"t": maintenant, "texte": f"Trader BTC fictif : {evt['ordre'].lower()} à {evt['prix']:,.0f} $".replace(",", " "), "detail": evt["raison"]})
+    if graines:
+        activite.append({"t": maintenant, "texte": f"Antigravity : {len(graines)} nouvelles idées ajoutées au Labo", "detail": "Elles passent le même examen que les autres."})
     activite.append({"t": maintenant, "texte": f"Labo : {gens} générations de plus ({etat['generations']} au total)", "detail": f"{essais} stratégies essayées pendant ce passage."})
     activite = activite[-150:]
 
@@ -301,6 +315,7 @@ def main():
         "activite": activite[::-1][:40], "rapport": rapport,
         "entrainement_champion": entrainement_champion(ch, c, maintenant[:10]),
         "bibliotheque": bibliotheque(temple),
+        "antigravity": ag.resultats(ag_props, ag_tech, prix, etat),
     }
     if not args.demo:
         ecrire("btc_labo.json", etat)
