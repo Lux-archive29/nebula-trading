@@ -58,5 +58,11 @@
   "famille": "Test et sélection",
   "texte": "Juge anti-chance : 0 stratégie(s) solide(s), 0 rejetée(s) pour surapprentissage",
   "detail": "29 stratégies testées sur 6 actions."
+ },
+ {
+  "date": "2026-12-15",
+  "famille": "Test et sélection",
+  "texte": "Juge anti-chance : 0 stratégie(s) solide(s), 0 rejetée(s) pour surapprentissage",
+  "detail": "29 stratégies testées sur 6 actions."
  }
 ]
