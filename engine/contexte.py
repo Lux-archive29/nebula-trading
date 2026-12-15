@@ -10,7 +10,6 @@ le Labo n'est jamais bloqué, la stratégie ignore juste le filtre là où il ma
 import datetime as dt
 import json
 import os
-import time
 import urllib.parse
 import urllib.request
 
@@ -73,15 +72,15 @@ def tension_brute(premiere_annee=2019):
     ancien = _lire("gdelt_volume.csv")
     maintenant = dt.datetime.now(dt.timezone.utc)
     morceaux = [] if ancien is None else [ancien]
-    for annee in range(premiere_annee, maintenant.year + 1):
-        deja = ancien is not None and (ancien.index.year == annee).sum() > (300 if annee < maintenant.year else 10 ** 9)
-        if deja:
-            continue
-        try:
-            morceaux.append(_gdelt_annee(annee, maintenant))
-            time.sleep(6)  # GDELT demande au moins 5 s entre deux requêtes
-        except Exception as e:  # noqa: BLE001
-            print(f"Contexte GDELT {annee} indisponible ({e})")
+    # GDELT limite fortement les requêtes : UNE seule par passage. Les années manquantes arrivent une par heure,
+    # puis on rafraîchit l'année en cours.
+    manquantes = [a for a in range(premiere_annee, maintenant.year)
+                  if ancien is None or (ancien.index.year == a).sum() < 300]
+    annee = manquantes[0] if manquantes else maintenant.year
+    try:
+        morceaux.append(_gdelt_annee(annee, maintenant))
+    except Exception as e:  # noqa: BLE001
+        print(f"Contexte GDELT {annee} indisponible ({e}) : on réessaie au prochain passage")
     if not morceaux:
         return None
     ser = pd.concat(morceaux)
