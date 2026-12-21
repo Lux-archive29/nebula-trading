@@ -10,7 +10,7 @@
   "CW8.PA": 2.4166498442231403
  },
  "statut": "actif",
- "sommet": 10000.0,
+ "sommet": 10053.51052285023,
  "frais_total": 15.0,
  "prix_depart": {
   "SPY": 654.5201688229592,
@@ -56,6 +56,12 @@
    "valeur": 9970.28,
    "reference": 9985.28,
    "chute": -0.003
+  },
+  {
+   "date": "2026-12-21",
+   "valeur": 10053.51,
+   "reference": 10068.51,
+   "chute": 0.0
   }
  ],
  "ordres": [
