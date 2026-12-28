@@ -74,6 +74,12 @@
    "valeur": 10290.06,
    "reference": 10305.06,
    "chute": 0.0
+  },
+  {
+   "date": "2026-12-28",
+   "valeur": 10285.75,
+   "reference": 10300.75,
+   "chute": -0.0004
   }
  ],
  "ordres": [
