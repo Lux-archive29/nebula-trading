@@ -1,17 +1,10 @@
 {
  "debut": "2026-12-10",
- "cash": -14.999999999997726,
- "positions": {
-  "SPY": 2.5463946659793186,
-  "AAPL": 5.244199818166609,
-  "MSFT": 4.054154091038435,
-  "MC.PA": 4.3099731421119465,
-  "AIR.PA": 8.285690863726126,
-  "CW8.PA": 2.4166498442231403
- },
+ "cash": 10201.070387954342,
+ "positions": {},
  "statut": "actif",
  "sommet": 10295.101031993794,
- "frais_total": 15.0,
+ "frais_total": 30.347126271338514,
  "prix_depart": {
   "SPY": 654.5201688229592,
   "AAPL": 317.8114344333544,
@@ -98,6 +91,12 @@
    "valeur": 10243.73,
    "reference": 10258.73,
    "chute": -0.005
+  },
+  {
+   "date": "2027-01-01",
+   "valeur": 10201.07,
+   "reference": 10231.42,
+   "chute": -0.0091
   }
  ],
  "ordres": [
@@ -166,7 +165,73 @@
    "frais": 2.5,
    "raison": "J'achète ETF Monde une fois pour toutes : aucune stratégie n'a battu « acheter et garder », donc je garde le panier.",
    "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "SPY",
+   "ordre": "VENTE",
+   "quantite": 2.5464,
+   "prix": 686.08,
+   "montant": 1747.04,
+   "frais": 2.62,
+   "raison": "Je vends S&P 500 (ETF) (SPY) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "AAPL",
+   "ordre": "VENTE",
+   "quantite": 5.2442,
+   "prix": 319.92,
+   "montant": 1677.74,
+   "frais": 2.52,
+   "raison": "Je vends Apple (AAPL) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "MSFT",
+   "ordre": "VENTE",
+   "quantite": 4.0542,
+   "prix": 433.71,
+   "montant": 1758.34,
+   "frais": 2.64,
+   "raison": "Je vends Microsoft (MSFT) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "MC.PA",
+   "ordre": "VENTE",
+   "quantite": 4.31,
+   "prix": 367.45,
+   "montant": 1583.7,
+   "frais": 2.38,
+   "raison": "Je vends LVMH (MC.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "AIR.PA",
+   "ordre": "VENTE",
+   "quantite": 8.2857,
+   "prix": 209.45,
+   "montant": 1735.44,
+   "frais": 2.6,
+   "raison": "Je vends Airbus (AIR.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
+  },
+  {
+   "date": "2027-01-01",
+   "symbole": "CW8.PA",
+   "ordre": "VENTE",
+   "quantite": 2.4166,
+   "prix": 715.52,
+   "montant": 1729.16,
+   "frais": 2.59,
+   "raison": "Je vends ETF Monde (CW8.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80.",
+   "agent": "Trader fictif"
   }
  ],
- "strategie": "reference"
+ "strategie": "rsi-7-25-80"
 }

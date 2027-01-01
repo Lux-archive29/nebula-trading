@@ -118,5 +118,53 @@
   "famille": "Test et sélection",
   "texte": "Juge anti-chance : 0 stratégie(s) solide(s), 0 rejetée(s) pour surapprentissage",
   "detail": "29 stratégies testées sur 6 actions."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Test et sélection",
+  "texte": "Cerveau : changement de stratégie pour « RSI 7 (25/80) »",
+  "detail": "Le Juge anti-chance a revu son classement avec les nouvelles données."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1747 € de SPY",
+  "detail": "Je vends S&P 500 (ETF) (SPY) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1678 € de AAPL",
+  "detail": "Je vends Apple (AAPL) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1758 € de MSFT",
+  "detail": "Je vends Microsoft (MSFT) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1584 € de MC.PA",
+  "detail": "Je vends LVMH (MC.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1735 € de AIR.PA",
+  "detail": "Je vends Airbus (AIR.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Exécution et suivi",
+  "texte": "Trader fictif : vente de 1729 € de CW8.PA",
+  "detail": "Je vends ETF Monde (CW8.PA) : la stratégie « RSI 7 (25/80) » le demande. Règle : J'achète quand le RSI 7 jours descend sous 25 (forte baisse), je vends quand il dépasse 80."
+ },
+ {
+  "date": "2027-01-01",
+  "famille": "Test et sélection",
+  "texte": "Juge anti-chance : 1 stratégie(s) solide(s), 2 rejetée(s) pour surapprentissage",
+  "detail": "29 stratégies testées sur 6 actions."
  }
 ]
